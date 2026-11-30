@@ -196,6 +196,17 @@ const nextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+          // HTTPS only, for two years: the value Vercel added on its own.
+          // The self-hosted proxy (Traefik) adds none. Production only, so a
+          // local server on https://localhost never pins it.
+          ...(isProduction
+            ? [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=63072000",
+                },
+              ]
+            : []),
         ],
       },
       {
