@@ -84,11 +84,13 @@ test("the cookie banner lists only real services and refusing is one click", asy
     "Google Ads",
     "AWSALB",
     "Lorem",
+    // Vercel Analytics left with the move to Hetzner (#852): the server
+    // counts visits itself, without a cookie.
+    "Vercel",
   ]) {
     await expect(preferences).not.toContainText(absent);
   }
   await expect(preferences).toContainText("Google Analytics");
-  await expect(preferences).toContainText("Vercel");
 });
 
 test("each public form carries a data notice linking the privacy policy", async ({
