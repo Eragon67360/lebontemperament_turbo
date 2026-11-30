@@ -107,14 +107,14 @@ export default async function MentionsLegales() {
                 <h3 className="text-primary-text text-xl font-semibold">
                   Site web
                 </h3>
-                <Row label="Hébergeur">Vercel Inc.</Row>
+                <Row label="Hébergeur">Hetzner Online GmbH</Row>
                 <Row label="Adresse">
-                  440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis
+                  Industriestr. 25, 91710 Gunzenhausen, Allemagne
                 </Row>
-                <Row label="Téléphone">+1 559 288 7060</Row>
+                <Row label="Téléphone">+49 (0)9831 505-0</Row>
                 <Row label="Site">
-                  <a href="https://vercel.com" className={linkClass}>
-                    vercel.com
+                  <a href="https://www.hetzner.com" className={linkClass}>
+                    hetzner.com
                   </a>
                 </Row>
               </div>

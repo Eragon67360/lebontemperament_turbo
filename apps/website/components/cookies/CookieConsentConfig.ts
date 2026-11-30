@@ -4,9 +4,10 @@ import type { CookieConsentConfig } from "vanilla-cookieconsent";
  * What the site really sets or loads (checked 2026-10, issue #349):
  * - the consent choice itself (`cc_cookie`, this library) and the Supabase
  *   session of signed-in members: strictly necessary;
- * - Google Analytics 4, Vercel Analytics and Speed Insights: only after the
- *   "analytics" category is accepted (see ConditionalGoogleAnalytics and
- *   ConditionalVercelAnalytics).
+ * - Google Analytics 4: only after the "analytics" category is accepted
+ *   (see ConditionalGoogleAnalytics).
+ * The server's own visit counts (Coolify, from its access logs) set no cookie
+ * and load nothing in the browser, so they are not listed here.
  * YouTube videos and the Google map are not listed: they load only when the
  * visitor clicks their placeholder (VideoFacade, Maps).
  */
@@ -51,9 +52,6 @@ const getConfig = () => {
         services: {
           ga: {
             label: "Google Analytics",
-          },
-          vercel: {
-            label: "Vercel Analytics et Speed Insights",
           },
         },
       },
@@ -120,7 +118,7 @@ const getConfig = () => {
               {
                 title: "Mesure d’audience",
                 description:
-                  "Avec votre accord, Google Analytics et Vercel Analytics comptent les visites et mesurent la rapidité des pages. Ces outils sont chargés uniquement après acceptation.",
+                  "Avec votre accord, Google Analytics compte les visites et nous aide à améliorer le site. Il est chargé uniquement après acceptation.",
                 linkedCategory: "analytics",
                 cookieTable: {
                   caption: "Tableau des cookies",
@@ -142,12 +140,6 @@ const getConfig = () => {
                       domain: "lebontemperament.com",
                       desc: "Google Analytics : conserve l’état de la session.",
                       expiry: "13 mois",
-                    },
-                    {
-                      name: "Vercel Analytics",
-                      domain: "vercel-insights.com",
-                      desc: "Fréquentation et vitesse des pages, sans cookie ni identifiant permanent.",
-                      expiry: "Aucun cookie",
                     },
                   ],
                 },
