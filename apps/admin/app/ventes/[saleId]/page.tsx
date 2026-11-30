@@ -34,7 +34,11 @@ import {
   saleView,
 } from "@/utils/orders/view";
 import RouteNames from "@/utils/routes";
-import { heldLine, sellerTotals } from "@repo/domain/utils/orders";
+import {
+  collectedLine,
+  formatEuros,
+  sellerTotals,
+} from "@repo/domain/utils/orders";
 import { ArrowLeft, Banknote, Plus, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -91,7 +95,7 @@ export default function SellerSalePage() {
         : null,
     [detail, me],
   );
-  const held = mine ? heldLine(mine) : null;
+  const collected = mine ? collectedLine(mine) : null;
   const visibleRows = useMemo(
     () =>
       view
@@ -258,16 +262,19 @@ export default function SellerSalePage() {
 
             <SaleFigures summary={view.summary} seller />
 
-            {held && (
-              <Callout
-                tone="warning"
-                icon={Banknote}
-                title="À remettre au trésorier"
-              >
-                {held}, que vous avez encaissés. Les virements arrivent
-                directement sur le compte de l&apos;association.
-              </Callout>
-            )}
+            {/* Buyers pay their seller, whatever the method; each seller
+                makes one transfer to the treasurer of everything collected. */}
+            <Callout
+              tone={collected ? "warning" : "info"}
+              icon={Banknote}
+              title="Votre virement au trésorier"
+            >
+              {!mine || !collected
+                ? "Vos acheteurs vous paient, en espèces, par chèque ou par virement. À la fin de la vente, vous faites un seul virement au trésorier de tout ce que vous avez encaissé."
+                : mine.summary.dueCents > 0
+                  ? `${formatEuros(mine.summary.paidCents)} encaissés pour l'instant : ${collected}. Quand tous vos acheteurs auront payé, faites un seul virement au trésorier de tout ce que vous avez encaissé.`
+                  : `Tout est encaissé : ${collected}. Faites un seul virement de ${formatEuros(mine.summary.paidCents)} au trésorier.`}
+            </Callout>
 
             <Card className="overflow-hidden p-0">
               <section aria-labelledby="my-buyers-heading">

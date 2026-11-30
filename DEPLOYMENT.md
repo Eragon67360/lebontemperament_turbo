@@ -1,6 +1,6 @@
 # Deployment Guide (Turborepo)
 
-Both sites are moving from Vercel to a self-hosted server (Hetzner Cloud + Coolify) (owner's decision, 2026-11-05). **Staging moved on 2026-11-06**: `dev.lebontemperament.com` and `admin-dev.lebontemperament.com` point to the server. Production follows once staging has run for a week. Until then, Vercel builds `main` as described in the first sections (it still builds `dev` too, though no domain points there any more); the [self-hosted section](#self-hosted-hetzner--coolify) describes the new setup.
+Both sites are moving from Vercel to a self-hosted server (Hetzner Cloud + Coolify) (owner's decision, 2026-11-05). **Staging moved on 2026-11-06**: `dev.lebontemperament.com` and `admin-dev.lebontemperament.com` point to the server. Production follows once staging has run for a week. Until then, Vercel builds `main` as described in the first sections (it still builds `dev` too, though no domain points there any more); the [self-hosted section](#self-hosted-hetzner--coolify) describes the new setup, and [the migration handoff](docs/agents/hosting-migration.md) what remains to do.
 
 Both Vercel projects build from the **repository root**, with a Turbo filter per app. _Measured on 2026-10-02 through the Vercel API._
 
