@@ -191,7 +191,7 @@ function fail(message) {
   process.exit(1);
 }
 
-/** Reads one line from the terminal, even though stdin belongs to pass-cli. */
+/** Reads one line from the terminal: cli.mjs starts pass-cli without stdin, so nothing else reads it. */
 function ask(question) {
   const fd = openSync("/dev/tty", "r+");
   try {
