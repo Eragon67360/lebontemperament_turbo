@@ -125,8 +125,8 @@ assert.deepEqual(values(find(bySeller, "Camille ROTH")!), [
   0,
   20,
   14,
-  // A transfer reaches the bank: nothing to hand over.
-  undefined,
+  // Buyers pay their seller, a transfer too: it is in the seller's transfer.
+  20,
 ]);
 assert.deepEqual(values(find(bySeller, "Sans vendeur")!).slice(0, 8), [
   "Sans vendeur",
@@ -138,7 +138,7 @@ assert.deepEqual(values(find(bySeller, "Sans vendeur")!).slice(0, 8), [
   0,
   11,
 ]);
-assert.deepEqual(values(find(bySeller, "Total")!).slice(0, 8), [
+assert.deepEqual(values(find(bySeller, "Total")!).slice(0, 9), [
   "Total",
   4,
   58,
@@ -147,6 +147,8 @@ assert.deepEqual(values(find(bySeller, "Total")!).slice(0, 8), [
   0,
   20,
   25,
+  // Only the sellers' transfers: orders without a seller were paid directly.
+  20,
 ]);
 assert.ok(find(bySeller, "Camille ROTH · 1 acheteur"));
 assert.deepEqual(values(find(bySeller, "Léa TEST")!).slice(0, 5), [
@@ -157,8 +159,8 @@ assert.deepEqual(values(find(bySeller, "Léa TEST")!).slice(0, 5), [
   14,
 ]);
 
-// Cash a seller recorded is theirs to hand over; a listed seller who sold
-// nothing yet still has a row.
+// Everything a seller collected goes into their one transfer; a listed seller
+// who sold nothing yet still has a row.
 {
   const SELLER = "dddddddd-dddd-4ddd-8ddd-000000000001";
   const OTHER = "dddddddd-dddd-4ddd-8ddd-000000000002";
@@ -187,10 +189,7 @@ assert.deepEqual(values(find(bySeller, "Léa TEST")!).slice(0, 5), [
     },
     NOW,
   )[1]!.data;
-  assert.match(
-    String(value(find(held, "Camille ROTH")![8])),
-    /5,00\s€ en espèces/,
-  );
+  assert.equal(value(find(held, "Camille ROTH")![8]), 25);
   assert.deepEqual(values(find(held, "Inès TEST")!).slice(0, 3), [
     "Inès TEST",
     0,
