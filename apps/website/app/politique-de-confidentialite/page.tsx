@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
  * the version on every later change.
  */
 const POLICY_VERSION = "3.0";
-const POLICY_UPDATED_ON = "1er décembre 2026";
+const POLICY_UPDATED_ON = "30 novembre 2026";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
