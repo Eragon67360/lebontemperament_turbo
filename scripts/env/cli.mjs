@@ -81,7 +81,10 @@ for (const target of targets) {
       target,
       ...flags,
     ],
-    { stdio: "inherit", cwd: ROOT },
+    // No stdin for pass-cli: it would read the keyboard too and swallow the
+    // line typed at push.mjs's production prompt, which reads /dev/tty
+    // (2026-11-30: the push hung until it ran with `< /dev/null`).
+    { stdio: ["ignore", "inherit", "inherit"], cwd: ROOT },
   );
   if (run.status !== 0) {
     console.error(
