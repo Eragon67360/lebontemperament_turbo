@@ -56,6 +56,10 @@ const nextConfig = {
   // Same security headers as the website (apps/website/next.config.js). The
   // admin is never framed by another site, so frame-ancestors is 'self' only.
   async headers() {
+    // Production is APP_ENV on the self-hosted servers, else VERCEL_ENV.
+    const isProduction =
+      // eslint-disable-next-line no-undef
+      (process.env.APP_ENV || process.env.VERCEL_ENV) === "production";
     return [
       {
         source: "/(.*)",
@@ -80,6 +84,15 @@ const nextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+          // HTTPS only, for two years, as on the website.
+          ...(isProduction
+            ? [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=63072000",
+                },
+              ]
+            : []),
         ],
       },
       {
