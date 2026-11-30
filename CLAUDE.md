@@ -44,6 +44,7 @@ Committing runs the Husky pre-commit hook (`.husky/pre-commit`): `lint-staged` f
 | [orchestration.md](docs/agents/orchestration.md)         | Running several agents in parallel                                                         |
 | [release.md](docs/agents/release.md)                     | Releasing `dev` → `main`, Supabase migrations and functions, mobile releases, checks       |
 | [lessons.md](docs/agents/lessons.md)                     | Hard-won mistakes not to repeat                                                            |
+| [hosting-migration.md](docs/agents/hosting-migration.md) | Finishing the move from Vercel to Hetzner + Coolify: state, owner's rules, remaining steps |
 
 Other docs: [README.md](README.md), [DEPLOYMENT.md](DEPLOYMENT.md) (Vercel configuration), [scripts/README.md](scripts/README.md), `apps/mobile_app/README.md`, `.cursor/rules/seo-geo-optimizer.mdc`, and `apps/website/AGENTS.md` (Next.js 16 notice: read `node_modules/next/dist/docs/` before using an API from memory).
 
