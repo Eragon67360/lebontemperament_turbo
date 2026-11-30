@@ -24,8 +24,8 @@ import { useResetOnChange } from "@/hooks/useResetOnChange";
 import { cn } from "@/lib/utils";
 import { matchMembers, type MemberOption } from "@/utils/orders/members";
 import {
+  collectedLine,
   formatEuros,
-  heldLine,
   type SellerTotal,
 } from "@repo/domain/utils/orders";
 import { Loader2, Plus, Search, Store, UserMinus } from "lucide-react";
@@ -71,11 +71,28 @@ export function SellersSection({
 
   const sum = (pick: (t: SellerTotal) => number) =>
     totals.reduce((s, t) => s + pick(t), 0);
-  const allHeld = heldLine({
-    heldCashCents: sum((t) => t.heldCashCents),
-    heldChequeCents: sum((t) => t.heldChequeCents),
-    heldChequeCount: sum((t) => t.heldChequeCount),
-  });
+  // Each seller transfers everything they collected; orders without a
+  // seller were paid to the association directly.
+  const transfersCents = sum((t) => (t.sellerId ? t.summary.paidCents : 0));
+
+  const transfer = (t: SellerTotal) =>
+    t.sellerId ? (
+      <>
+        <span className="block font-medium whitespace-nowrap tabular-nums">
+          {formatEuros(t.summary.paidCents)}
+        </span>
+        {collectedLine(t) && (
+          <span className="text-note text-muted-foreground block">
+            {collectedLine(t)}
+          </span>
+        )}
+      </>
+    ) : (
+      <>
+        <span aria-hidden>—</span>
+        <span className="sr-only">Pas de vendeur</span>
+      </>
+    );
 
   const actions = (t: SellerTotal) => {
     const name = nameOf(t.sellerId);
@@ -148,7 +165,9 @@ export function SellersSection({
           <p className="text-detail text-muted-foreground max-w-[64ch]">
             Chaque vendeur se connecte à l&apos;administration et note ses
             acheteurs et ses encaissements dans « Mes ventes ». Il ne voit que
-            les siens, rien d&apos;autre de l&apos;administration.
+            les siens, rien d&apos;autre de l&apos;administration. Ses acheteurs
+            le paient directement ; à la fin de la vente, il fait un seul
+            virement au trésorier de tout ce qu&apos;il a encaissé.
           </p>
         </div>
         <Button
@@ -190,7 +209,7 @@ export function SellersSection({
                   <TableHead scope="col" className="text-right">
                     Reste
                   </TableHead>
-                  <TableHead scope="col">À remettre au trésorier</TableHead>
+                  <TableHead scope="col">Virement au trésorier</TableHead>
                   <TableHead scope="col" className="pr-4 lg:pr-6">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -220,12 +239,7 @@ export function SellersSection({
                       {formatEuros(t.summary.dueCents)}
                     </TableCell>
                     <TableCell className="text-detail py-2">
-                      {heldLine(t) ?? (
-                        <>
-                          <span aria-hidden>—</span>
-                          <span className="sr-only">Rien</span>
-                        </>
-                      )}
+                      {transfer(t)}
                     </TableCell>
                     <TableCell className="py-2 pr-4 lg:pr-6">
                       {actions(t)}
@@ -250,8 +264,8 @@ export function SellersSection({
                   <TableCell className="py-2 text-right font-semibold whitespace-nowrap tabular-nums">
                     {formatEuros(sum((t) => t.summary.dueCents))}
                   </TableCell>
-                  <TableCell className="text-detail py-2 font-semibold">
-                    {allHeld ?? "—"}
+                  <TableCell className="text-detail py-2 font-semibold whitespace-nowrap tabular-nums">
+                    {formatEuros(transfersCents)}
                   </TableCell>
                   <TableCell className="py-2 pr-4 lg:pr-6" />
                 </TableRow>
@@ -279,9 +293,10 @@ export function SellersSection({
                       {formatEuros(t.summary.dueCents)}
                     </span>
                   </p>
-                  {heldLine(t) && (
+                  {t.sellerId && t.summary.paidCents !== 0 && (
                     <p className="text-note text-muted-foreground">
-                      À remettre : {heldLine(t)}
+                      Virement au trésorier : {formatEuros(t.summary.paidCents)}
+                      {collectedLine(t) && ` (${collectedLine(t)})`}
                     </p>
                   )}
                   {actions(t)}

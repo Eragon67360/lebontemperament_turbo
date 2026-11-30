@@ -11,7 +11,6 @@ import { fulfilmentLabel, saleDatesLine, slugify } from "@/utils/orders/view";
 import {
   BALANCE_LABELS,
   type BalanceStatus,
-  heldLine,
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
   type PaymentMethod,
@@ -253,13 +252,13 @@ export function saleWorkbook(
     "dont chèques",
     "dont virements",
     "Reste à payer",
-    "À remettre au trésorier",
+    "Virement au trésorier",
   ];
   const sellerRows: Row[] = [
     ...heading(sellerHeads.length, [dates, exported]),
     [],
     sellerHeads.map((h, i) =>
-      header(h, { align: i === 0 || i === 8 ? "left" : "right", wrap: true }),
+      header(h, { align: i === 0 ? "left" : "right", wrap: true }),
     ),
     ...sellers.map((t, i): Row => {
       const band = i % 2 === 1;
@@ -275,7 +274,10 @@ export function saleWorkbook(
         money(t.summary.byMethod.cheque, band),
         money(t.summary.byMethod.transfer, band),
         money(t.summary.dueCents, band, { fontWeight: "bold" }),
-        body(heldLine(t), band, { wrap: true }),
+        // Buyers pay their seller: each seller transfers all they collected.
+        t.sellerId
+          ? money(t.summary.paidCents, band, { fontWeight: "bold" })
+          : body("—", band, { align: "right" }),
       ];
     }),
     [
@@ -287,14 +289,10 @@ export function saleWorkbook(
       money(summary.byMethod.cheque, false, total()),
       money(summary.byMethod.transfer, false, total()),
       money(summary.dueCents, false, total()),
-      body(
-        heldLine({
-          heldCashCents: sellers.reduce((n, t) => n + t.heldCashCents, 0),
-          heldChequeCents: sellers.reduce((n, t) => n + t.heldChequeCents, 0),
-          heldChequeCount: sellers.reduce((n, t) => n + t.heldChequeCount, 0),
-        }),
+      money(
+        sellers.reduce((n, t) => n + (t.sellerId ? t.summary.paidCents : 0), 0),
         false,
-        total({ wrap: true }),
+        total(),
       ),
     ],
   ];

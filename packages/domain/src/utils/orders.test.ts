@@ -17,7 +17,7 @@ import {
   productsById,
   saleSpreadsheet,
   saleSummary,
-  heldLine,
+  collectedLine,
   sellerTotals,
   type OrderLike,
   type SellerOrderLike,
@@ -490,7 +490,7 @@ for (const [body, field] of [
 
 console.log("orders: ok");
 
-// --- sellerTotals / heldLine ------------------------------------------------
+// --- sellerTotals / collectedLine ------------------------------------------------
 
 {
   const A = "seller-a";
@@ -541,28 +541,28 @@ console.log("orders: ok");
   ];
   assert.equal(b.summary.orderCount, 0);
   assert.equal(b.summary.totalCents, 0);
-  assert.equal(heldLine(b), null);
+  assert.equal(collectedLine(b), null);
+  assert.equal(b.chequeCount, 0);
 
   assert.equal(a.summary.orderCount, 3);
   assert.equal(a.summary.totalCents, 1600);
   assert.equal(a.summary.paidCents, 1500);
   assert.equal(a.summary.dueCents, 100);
-  // The treasurer's cheque is not held by the seller; the refund is subtracted.
-  assert.equal(a.heldCashCents, 800);
-  assert.equal(a.heldChequeCents, 300);
-  assert.equal(a.heldChequeCount, 1);
+  // Buyers pay their seller, whoever noted the payment: everything collected
+  // goes into the seller's one transfer; the refund is subtracted.
+  assert.equal(a.chequeCount, 2);
   assert.equal(
-    heldLine(a),
-    `${formatEuros(800)} en espèces · 1 chèque (${formatEuros(300)})`,
+    collectedLine(a),
+    `${formatEuros(800)} en espèces · 2 chèques (${formatEuros(700)})`,
   );
 
-  // A transfer reaches the bank: nothing to hand over.
+  // A transfer from a buyer reaches the seller too.
   assert.equal(c.summary.paidCents, 400);
-  assert.equal(heldLine(c), null);
+  assert.equal(collectedLine(c), `${formatEuros(400)} par virement`);
 
   assert.equal(none.sellerId, null);
   assert.equal(none.summary.dueCents, 400);
-  assert.equal(none.heldCashCents, 0);
+  assert.equal(collectedLine(none), null);
 
   // Every order counted once.
   assert.equal(
@@ -579,7 +579,10 @@ console.log("orders: ok");
     [A, C],
   );
   assert.equal(
-    heldLine({ heldCashCents: 0, heldChequeCents: 2500, heldChequeCount: 2 }),
-    `2 chèques (${formatEuros(2500)})`,
+    collectedLine({
+      summary: { byMethod: { cash: 0, cheque: 2500, transfer: 6400 } },
+      chequeCount: 2,
+    }),
+    `2 chèques (${formatEuros(2500)}) · ${formatEuros(6400)} par virement`,
   );
 }

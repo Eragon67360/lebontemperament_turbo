@@ -346,17 +346,17 @@ export type SellerOrderLike = Omit<OrderLike, "payments"> & {
 export type SellerTotal = {
   /** The member in `sold_by`; null for the orders nobody sold. */
   sellerId: string | null;
-  /** Their orders only, totalled like the whole sale. */
-  summary: SaleSummary;
   /**
-   * Cash and cheques the seller recorded themselves on their orders (refunds
-   * subtracted): what they should hand to the treasurer. A payment a
-   * superadmin recorded is already with the association.
+   * Their orders only, totalled like the whole sale. For a seller,
+   * `summary.paidCents` is also their transfer to the treasurer: buyers pay
+   * their seller, whatever the method (cash, cheque or transfer), and each
+   * seller makes one transfer of everything they collected (Thomas,
+   * 2026-11-30: 14 sellers, 14 transfers, easy for the treasurer to check).
+   * `summary.byMethod` says how that money came in.
    */
-  heldCashCents: number;
-  heldChequeCents: number;
-  /** Cheques received (positive cheque payments) among those. */
-  heldChequeCount: number;
+  summary: SaleSummary;
+  /** Cheques received (positive cheque payments) on their orders. */
+  chequeCount: number;
 };
 
 /**
@@ -377,47 +377,34 @@ export function sellerTotals(
 
   return ids.map((sellerId) => {
     const own = orders.filter((o) => (o.sold_by ?? null) === sellerId);
-    let heldCashCents = 0;
-    let heldChequeCents = 0;
-    let heldChequeCount = 0;
-    if (sellerId) {
-      for (const o of own) {
-        for (const p of o.payments) {
-          if (p.recorded_by !== sellerId) continue;
-          if (p.method === "cash") heldCashCents += p.amount_cents;
-          if (p.method === "cheque") {
-            heldChequeCents += p.amount_cents;
-            if (p.amount_cents > 0) heldChequeCount += 1;
-          }
-        }
-      }
-    }
-    return {
-      sellerId,
-      summary: saleSummary(products, own),
-      heldCashCents,
-      heldChequeCents,
-      heldChequeCount,
-    };
+    const chequeCount = own.reduce(
+      (n, o) =>
+        n +
+        o.payments.filter((p) => p.method === "cheque" && p.amount_cents > 0)
+          .length,
+      0,
+    );
+    return { sellerId, summary: saleSummary(products, own), chequeCount };
   });
 }
 
-/** « 45,00 € en espèces · 1 chèque (19,00 €) », or null when nothing is held. */
-export function heldLine(total: {
-  heldCashCents: number;
-  heldChequeCents: number;
-  heldChequeCount: number;
+/**
+ * How a seller's money came in, for their transfer to the treasurer:
+ * « 45,00 € en espèces · 1 chèque (19,00 €) · 64,00 € par virement », or null
+ * when nothing was collected.
+ */
+export function collectedLine(total: {
+  summary: Pick<SaleSummary, "byMethod">;
+  chequeCount: number;
 }): string | null {
+  const { cash, cheque, transfer } = total.summary.byMethod;
   const parts: string[] = [];
-  if (total.heldCashCents !== 0) {
-    parts.push(`${formatEuros(total.heldCashCents)} en espèces`);
+  if (cash !== 0) parts.push(`${formatEuros(cash)} en espèces`);
+  if (total.chequeCount > 0 || cheque !== 0) {
+    const n = total.chequeCount;
+    parts.push(`${n} chèque${n > 1 ? "s" : ""} (${formatEuros(cheque)})`);
   }
-  if (total.heldChequeCount > 0 || total.heldChequeCents !== 0) {
-    const n = total.heldChequeCount;
-    parts.push(
-      `${n} chèque${n > 1 ? "s" : ""} (${formatEuros(total.heldChequeCents)})`,
-    );
-  }
+  if (transfer !== 0) parts.push(`${formatEuros(transfer)} par virement`);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
