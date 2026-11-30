@@ -1,7 +1,6 @@
 "use client";
 
 import { BubbleContainer } from "@/components/BubbleContainer";
-import ConditionalVercelAnalytics from "@/components/cookies/ConditionalVercelAnalytics";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import { OverPhotoHeaderProvider } from "@/components/navigation/OverPhotoHeader";
@@ -46,7 +45,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <BubbleContainer />
-        <ConditionalVercelAnalytics />
         <Footer />
       </div>
     </OverPhotoHeaderProvider>

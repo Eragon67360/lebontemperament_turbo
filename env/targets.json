@@ -62,6 +62,18 @@
       "template": "admin.dev",
       "production": false
     },
+    "coolify.website.production": {
+      "kind": "coolify",
+      "application": "horbyxnbcsl286qhd5ykkda6",
+      "template": "website.production",
+      "production": true
+    },
+    "coolify.admin.production": {
+      "kind": "coolify",
+      "application": "zbkxhat7g1fljyeaxik8iyw5",
+      "template": "admin.production",
+      "production": true
+    },
     "github.repo": {
       "kind": "github",
       "production": true,

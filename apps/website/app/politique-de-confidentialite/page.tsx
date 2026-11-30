@@ -11,8 +11,8 @@ import type { ReactNode } from "react";
  * TODO(owner): set the date to the day the board approves the text, and bump
  * the version on every later change.
  */
-const POLICY_VERSION = "2.9";
-const POLICY_UPDATED_ON = "22 octobre 2026";
+const POLICY_VERSION = "3.0";
+const POLICY_UPDATED_ON = "30 novembre 2026";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -114,9 +114,9 @@ const DPF_AND_SCC =
 
 const PROCESSORS: { name: string; role: string; safeguard: string }[] = [
   {
-    name: "Vercel Inc. (États-Unis)",
-    role: "hébergement du site et de l’espace membres, journaux techniques, mesure d’audience Vercel Web Analytics et Speed Insights",
-    safeguard: DPF_AND_SCC,
+    name: "Hetzner Online GmbH (Allemagne)",
+    role: "hébergement du site, de l’espace membres et du tableau de bord d’administration sur un serveur situé dans l’Union européenne, journaux techniques et statistiques de fréquentation du serveur",
+    safeguard: "aucun transfert hors de l’Union européenne",
   },
   {
     name: "Supabase Pte. Ltd. (Singapour)",
@@ -177,8 +177,12 @@ const PROCESSORS: { name: string; role: string; safeguard: string }[] = [
 
 const RETENTION: [what: string, howLong: string][] = [
   [
-    "Journaux techniques de l’hébergeur",
-    "d’une heure à 30 jours selon l’offre de l’hébergeur",
+    "Journaux techniques du serveur",
+    "30 jours au plus, effacés par rotation automatique",
+  ],
+  [
+    "Statistiques de fréquentation du serveur",
+    "détail heure par heure : 30 jours ; totaux par jour : 13 mois",
   ],
   ["Choix sur les cookies (cookie cc_cookie)", "6 mois"],
   [
@@ -308,22 +312,48 @@ export default async function PrivacyPolicy() {
                 ],
                 [
                   "Conservation",
-                  "journaux conservés par l’hébergeur d’une heure à 30 jours selon son offre",
+                  "journaux conservés sur le serveur 30 jours au plus, effacés par rotation automatique",
                 ],
-                ["Destinataire", "Vercel Inc., hébergeur du site"],
+                [
+                  "Destinataire",
+                  "Hetzner Online GmbH, hébergeur du serveur, dans l’Union européenne",
+                ],
+              ]}
+            />
+
+            <Processing
+              title="Statistiques de fréquentation du serveur (sans cookie)"
+              facts={[
+                [
+                  "Données",
+                  "nombre de visites, pages consultées, site de provenance, type de navigateur et d’appareil, pays, codes et temps de réponse ; ces statistiques sont calculées sur notre serveur à partir de ses journaux et ne conservent pas les adresses IP",
+                ],
+                [
+                  "Finalité",
+                  "connaître la fréquentation du site et du tableau de bord, et vérifier qu’ils fonctionnent bien",
+                ],
+                [
+                  "Base légale",
+                  "intérêt légitime de l’association à mesurer la fréquentation de son site (article 6.1.f du RGPD) ; aucun cookie n’est déposé et rien n’est chargé dans votre navigateur",
+                ],
+                [
+                  "Conservation",
+                  "statistiques regroupées heure par heure pendant 30 jours, puis jour par jour pendant 13 mois",
+                ],
+                [
+                  "Destinataire",
+                  "aucun : les statistiques restent sur notre serveur, hébergé par Hetzner Online GmbH dans l’Union européenne",
+                ],
               ]}
             />
 
             <Processing
               title="Mesure d’audience (avec votre accord)"
               facts={[
-                [
-                  "Outils",
-                  "Google Analytics 4, Vercel Web Analytics et Vercel Speed Insights",
-                ],
+                ["Outils", "Google Analytics 4"],
                 [
                   "Données",
-                  "pages consultées, site de provenance, type d’appareil et de navigateur, ville ou pays approximatif, temps de chargement ; Google Analytics utilise un identifiant aléatoire enregistré dans les cookies _ga et _ga_* ; les outils de Vercel ne déposent pas de cookie",
+                  "pages consultées, site de provenance, type d’appareil et de navigateur, ville ou pays approximatif ; Google Analytics utilise un identifiant aléatoire enregistré dans les cookies _ga et _ga_*",
                 ],
                 [
                   "Finalité",
@@ -337,10 +367,7 @@ export default async function PrivacyPolicy() {
                   "Conservation",
                   "cookies _ga : 2 ans au plus ; statistiques dans Google Analytics : 14 mois au plus",
                 ],
-                [
-                  "Destinataires",
-                  "Google et Vercel, en tant que sous-traitants",
-                ],
+                ["Destinataires", "Google, en tant que sous-traitant"],
               ]}
             />
 
@@ -419,7 +446,7 @@ export default async function PrivacyPolicy() {
                 ],
                 [
                   "Destinataires",
-                  "les membres du bureau qui gèrent la messagerie ; Google (Gmail) et Vercel en tant que sous-traitants",
+                  "les membres du bureau qui gèrent la messagerie ; Google (Gmail) et Hetzner (hébergeur) en tant que sous-traitants",
                 ],
               ]}
             />
@@ -483,7 +510,7 @@ export default async function PrivacyPolicy() {
                 ],
                 [
                   "Destinataires",
-                  "les membres de l’association chargés de la relecture ; Supabase, Google (Gmail) et Vercel en tant que sous-traitants",
+                  "les membres de l’association chargés de la relecture ; Supabase, Google (Gmail) et Hetzner (hébergeur) en tant que sous-traitants",
                 ],
               ]}
             />
@@ -515,7 +542,7 @@ export default async function PrivacyPolicy() {
                 ],
                 [
                   "Destinataires",
-                  "les administrateurs de l’association ; Supabase, Google et Vercel en tant que sous-traitants",
+                  "les administrateurs de l’association ; Supabase, Google et Hetzner (hébergeur) en tant que sous-traitants",
                 ],
               ]}
             />
@@ -583,7 +610,7 @@ export default async function PrivacyPolicy() {
               facts={[
                 [
                   "Données",
-                  "actions des administrateurs, signalements de problèmes et messages échangés à leur sujet ; fréquentation du tableau de bord mesurée par Vercel Web Analytics, sans cookie",
+                  "actions des administrateurs, signalements de problèmes et messages échangés à leur sujet ; fréquentation du tableau de bord comptée par les statistiques du serveur, sans cookie",
                 ],
                 [
                   "Finalité",
