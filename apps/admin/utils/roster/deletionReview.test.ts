@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {
   RECENT_SIGN_IN_DAYS,
   isAdminAccount,
+  isSecondAddress,
   reviewDeletion,
+  secondAddressNote,
+  selectAllIds,
   signedInRecently,
 } from "./deletionReview";
 
@@ -97,12 +100,83 @@ assert.deepEqual(
   review.recent.map((a) => a.profileId),
   ["recent"],
 );
+assert.deepEqual(review.secondAddresses, []);
 assert.equal(review.neverSignedIn, 1);
+
+// A name still on the roster under another address: a member's second
+// account. It comes right after the administrators, before recent sign-ins,
+// even when it was used recently too.
+const onRoster = { name: "Anne LEGRAND", email: "anne@example.org" };
+assert.equal(isSecondAddress(account("a", "A")), false);
+assert.equal(
+  isSecondAddress(account("a", "A", { sameNameOnRoster: onRoster })),
+  true,
+);
+assert.equal(
+  secondAddressNote(onRoster),
+  "Le tableau contient « Anne LEGRAND » avec l’adresse anne@example.org : sans doute un deuxième compte de cette personne.",
+);
+assert.equal(
+  secondAddressNote({ name: "Anne LEGRAND", email: "" }),
+  "Le tableau contient « Anne LEGRAND » sans adresse : sans doute un deuxième compte de cette personne.",
+);
+{
+  const twice = reviewDeletion(
+    [
+      account("recent", "Bob RÉCENT", { lastSignInAt: daysAgo(10) }),
+      account("second", "Anne LEGRAND", {
+        lastSignInAt: daysAgo(1),
+        sameNameOnRoster: onRoster,
+      }),
+      account("boss", "Chloé ADMIN", { role: "admin" }),
+    ],
+    NOW,
+  );
+  assert.deepEqual(
+    twice.accounts.map((a) => a.profileId),
+    ["boss", "second", "recent"],
+  );
+  assert.deepEqual(
+    twice.secondAddresses.map((a) => a.profileId),
+    ["second"],
+  );
+  assert.deepEqual(
+    twice.recent.map((a) => a.profileId),
+    ["second", "recent"],
+  );
+}
+
+// « Tout sélectionner »: never one's own account, never a name still on the
+// roster, at most `max`, in the list's order.
+assert.deepEqual(
+  selectAllIds(
+    [
+      account("me", "Moi MÊME"),
+      account("a", "A"),
+      account("second", "Anne LEGRAND", { sameNameOnRoster: onRoster }),
+      account("b", "B"),
+      account("c", "C"),
+    ],
+    "me",
+    2,
+  ),
+  ["a", "b"],
+);
+assert.deepEqual(
+  selectAllIds(
+    [account("second", "Anne LEGRAND", { sameNameOnRoster: onRoster })],
+    "me",
+    50,
+  ),
+  [],
+  "nothing to tick in bulk when every account is a name on the roster",
+);
 
 const empty = reviewDeletion([], NOW);
 assert.deepEqual(empty, {
   accounts: [],
   admins: [],
+  secondAddresses: [],
   recent: [],
   neverSignedIn: 0,
 });

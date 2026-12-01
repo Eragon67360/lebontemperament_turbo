@@ -12,6 +12,11 @@ import {
 import { cn } from "@/lib/utils";
 import { lastSeenLabel } from "@/utils/members/list";
 import { fieldLabel } from "@/utils/roster/apply";
+import {
+  isSecondAddress,
+  secondAddressNote,
+  selectAllIds,
+} from "@/utils/roster/deletionReview";
 import RouteNames from "@/utils/routes";
 import type {
   AbsentMember,
@@ -326,7 +331,13 @@ export function AbsentMembersGroup({
   const tickable = deletion
     ? items.filter((item) => item.profileId !== deletion.currentUserId)
     : [];
-  const limit = deletion ? Math.min(deletion.max, tickable.length) : 0;
+  // « Tout sélectionner » leaves out the names still on the roster (see
+  // selectAllIds); they can still be ticked one by one.
+  const selectAll = deletion
+    ? selectAllIds(items, deletion.currentUserId, deletion.max)
+    : [];
+  const secondAddressCount = items.filter(isSecondAddress).length;
+  const limit = selectAll.length;
   const selectedCount = deletion
     ? tickable.filter((item) => deletion.selected.has(item.profileId)).length
     : 0;
@@ -367,6 +378,15 @@ export function AbsentMembersGroup({
                 ? "Pour supprimer définitivement des comptes (par exemple les personnes parties depuis plus d'un an), cochez-les : une relecture détaillée vous est demandée avant la suppression."
                 : "Seul un super administrateur peut supprimer des comptes."}
             </p>
+            {secondAddressCount > 0 && (
+              <p className="mt-2">
+                {secondAddressCount > 1
+                  ? `${secondAddressCount} comptes portent le nom d'une personne encore dans le tableau, avec une autre adresse : ce sont sans doute des membres avec deux comptes.`
+                  : "Un compte porte le nom d'une personne encore dans le tableau, avec une autre adresse : c'est sans doute un membre avec deux comptes."}
+                {deletion &&
+                  " « Tout sélectionner » les laisse de côté : vérifiez quel compte sert vraiment avant de supprimer."}
+              </p>
+            )}
           </Callout>
           {deletion && items.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -382,11 +402,7 @@ export function AbsentMembersGroup({
                   disabled={deletion.disabled || limit === 0}
                   onCheckedChange={(value) =>
                     deletion.onChange(
-                      value === true
-                        ? new Set(
-                            tickable.slice(0, limit).map((i) => i.profileId),
-                          )
-                        : new Set(),
+                      value === true ? new Set(selectAll) : new Set(),
                     )
                   }
                 />
@@ -435,8 +451,16 @@ export function AbsentMembersGroup({
                       <span className="text-muted-foreground text-note block">
                         Dernière connexion : {lastSeenLabel(item.lastSignInAt)}
                       </span>
+                      {item.sameNameOnRoster && (
+                        <span className="text-note block font-medium">
+                          {secondAddressNote(item.sameNameOnRoster)}
+                        </span>
+                      )}
                     </span>
                     {isMe && <Badge variant="outline">Votre compte</Badge>}
+                    {item.sameNameOnRoster && (
+                      <Badge variant="warning">Nom dans le tableau</Badge>
+                    )}
                     {ROLE_LABELS[item.role] && (
                       <Badge variant="outline">{ROLE_LABELS[item.role]}</Badge>
                     )}
