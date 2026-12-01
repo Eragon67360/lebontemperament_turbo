@@ -695,6 +695,62 @@ assert.deepEqual(kinds, [
   assert.equal(twins.nouveaux.length, 1);
   assert.equal(twins.absents.length, 2);
   assert.deepEqual(twins.aRegler, []);
+  // Both still carry the name of a roster row: flagged, not silently absent.
+  assert.deepEqual(
+    twins.absents.map((a) => a.sameNameOnRoster),
+    [
+      { name: "Jean MARTIN", email: "jm@example.com" },
+      { name: "Jean MARTIN", email: "jm@example.com" },
+    ],
+  );
+}
+{
+  // A member with two accounts: the roster's address matches one of them, so
+  // the other one (the one she actually uses) is absent. It must say that the
+  // name is on the roster, so nobody takes it for a former member.
+  const second = diffRoster(
+    [
+      rosterRow({
+        rowId: "r1",
+        name: "Anne LEGRAND",
+        email: "anne@example.org",
+      }),
+      rosterRow({
+        rowId: "r2",
+        name: "Paul DURAND",
+        email: "paul@example.org",
+      }),
+    ],
+    [
+      profile({
+        id: "roster-account",
+        email: "anne@example.org",
+        display_name: "Anne LEGRAND",
+      }),
+      profile({
+        id: "used-account",
+        email: "anne.legrand@example.com",
+        display_name: "LEGRAND Anne",
+      }),
+      profile({
+        id: "former",
+        email: "left@example.com",
+        display_name: "Zoé PARTIE",
+      }),
+    ],
+  );
+  assert.deepEqual(
+    second.absents.map((a) => [a.profileId, a.sameNameOnRoster]),
+    [
+      ["used-account", { name: "Anne LEGRAND", email: "anne@example.org" }],
+      ["former", undefined],
+    ],
+  );
+  assert.equal(
+    "sameNameOnRoster" in second.absents[1]!,
+    false,
+    "no key at all for a name the roster does not carry",
+  );
 }
 {
   // An unchanged member is counted.

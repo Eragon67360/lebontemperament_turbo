@@ -61,6 +61,10 @@ export default function ResetPasswordForm() {
             File vite checker ta boîte mail, un message t&apos;attend pour
             récupérer ton accès !
           </p>
+          <p className="text-muted text-sm text-balance">
+            Rien reçu après quelques minutes, même dans les spams ? Ton compte
+            utilise peut-être une autre adresse : réessaie avec celle-ci.
+          </p>
         </div>
         <Button
           onPress={() => router.push(RouteNames.AUTH.LOGIN)}

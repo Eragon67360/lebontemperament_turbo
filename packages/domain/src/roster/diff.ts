@@ -221,9 +221,22 @@ export function diffRoster(
     });
   }
 
+  // An absent account whose name is on the roster (under another address) is
+  // flagged: it is usually a member's second account, not a former member.
+  const rowByName = new Map<string, RosterRow>();
+  for (const row of rows) {
+    const key = nameKey(row.name);
+    if (key && !rowByName.has(key)) rowByName.set(key, row);
+  }
   const absents = profiles
     .filter((profile) => !seenProfiles.has(profile.id))
-    .map(absentOf)
+    .map((profile): AbsentMember => {
+      const absent = absentOf(profile);
+      const row = rowByName.get(nameKey(profile.display_name));
+      return row
+        ? { ...absent, sameNameOnRoster: { name: row.name, email: row.email } }
+        : absent;
+    })
     .sort(byName);
 
   nouveaux.sort(byName);
