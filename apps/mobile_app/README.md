@@ -41,7 +41,7 @@ To test the feature:
 
 ### Prerequisites
 
-- Flutter SDK 3.47+ (CI pins 3.47.6; Android Gradle plugin 8.13, Gradle 8.14, Kotlin 2.3)
+- Flutter SDK 3.47+ (CI pins 3.47.6; Android Gradle plugin 9.1, Gradle 9.3, Kotlin 2.4, compile SDK 37)
 - Dart SDK
 - Supabase project with real-time enabled
 

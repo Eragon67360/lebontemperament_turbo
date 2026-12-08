@@ -18,13 +18,19 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // Flutter 3.47 refuses Android Gradle plugins older than 8.11.1 and
-    // flutter_local_notifications 22 compiles against API 36 (#400).
-    id("com.android.application") version "8.13.0" apply false
+    // flutter_local_notifications 23 and flutter_web_auth_2 6 compile against
+    // API 37 and need Android Gradle plugin 9.1 or later (which needs Gradle
+    // 9.3.1, see gradle-wrapper.properties). These are the versions of the
+    // Flutter 3.47 app template, with the AGP patch release the notifications
+    // plugin names.
+    id("com.android.application") version "9.1.1" apply false
     // START: FlutterFire Configuration
-    id("com.google.gms.google-services") version("4.3.15") apply false
+    id("com.google.gms.google-services") version("4.4.4") apply false
     // END: FlutterFire Configuration
-    id("org.jetbrains.kotlin.android") version "2.3.20" apply false
+    // Still declared (not applied here): several plugins apply the Kotlin
+    // Gradle plugin themselves, so the build opts out of AGP's built-in Kotlin
+    // in gradle.properties and the Flutter Gradle plugin applies this one.
+    id("org.jetbrains.kotlin.android") version "2.4.0" apply false
 }
 
 include(":app")
