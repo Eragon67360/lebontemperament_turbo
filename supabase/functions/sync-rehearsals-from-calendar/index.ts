@@ -10,6 +10,7 @@ import {
   isAllDayEvent,
   rehearsalHasEnded,
 } from "./datetime.ts";
+import { massDeleteReason } from "./delete-guard.ts";
 import { fetchCalendarEvents, patchEventLocations } from "./google-calendar.ts";
 import { extractRehearsalFields } from "./llm-extract.ts";
 import {
@@ -72,6 +73,11 @@ function getMode(req: Request): SyncMode {
 /** `?silence=1`: no push at all, for a one-off backfill (needs the secret). */
 function wantsSilence(req: Request): boolean {
   return new URL(req.url).searchParams.get("silence") === "1";
+}
+
+/** `?allow_mass_delete=1`: one manual run past delete-guard.ts (needs the secret). */
+function wantsMassDelete(req: Request): boolean {
+  return new URL(req.url).searchParams.get("allow_mass_delete") === "1";
 }
 
 /**
@@ -554,11 +560,30 @@ Deno.serve(async (req) => {
     const missingFromCalendar = dbSynced.filter(
       (row) => row.event_id && !googleEventIds.has(row.event_id),
     );
-    const removedFromCalendarIds = missingFromCalendar
+    const missingNotEndedIds = missingFromCalendar
       .filter((row) => !rehearsalHasEnded(row, now))
       .map((row) => row.id);
-    const keptEnded =
-      missingFromCalendar.length - removedFromCalendarIds.length;
+    const keptEnded = missingFromCalendar.length - missingNotEndedIds.length;
+
+    // An answer from Google that would remove most of the future rehearsals
+    // is not trusted (delete-guard.ts): those deletions wait for a look.
+    const guardReason = wantsMassDelete(req)
+      ? null
+      : massDeleteReason({
+          fetchedEvents: googleEvents.length,
+          removedFromCalendar: missingNotEndedIds.length,
+          futureSynced: dbSynced.filter((row) => !rehearsalHasEnded(row, now))
+            .length,
+        });
+    if (guardReason) {
+      stats.errors.push({ phase: "delete_guard", message: guardReason });
+      log("deletes_skipped", {
+        mode,
+        reason: guardReason,
+        not_deleted: missingNotEndedIds.length,
+      });
+    }
+    const removedFromCalendarIds = guardReason ? [] : missingNotEndedIds;
 
     const deleteIds = [
       ...new Set([...removedFromCalendarIds, ...reclassifiedDeleteIds]),
@@ -569,6 +594,7 @@ Deno.serve(async (req) => {
       deletes: deleteIds.length,
       deletes_removed_from_calendar: removedFromCalendarIds.length,
       deletes_reclassified_non_rehearsal: reclassifiedDeleteIds.length,
+      deletes_skipped_by_guard: guardReason ? missingNotEndedIds.length : 0,
       kept_ended_today: keptEnded,
       skipped_total: stats.skipped,
       skipped_cancelled: skippedCancelled,
