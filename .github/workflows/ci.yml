@@ -56,6 +56,7 @@ jobs:
       website: ${{ github.event_name != 'pull_request' || steps.filter.outputs.website == 'true' }}
       admin: ${{ github.event_name != 'pull_request' || steps.filter.outputs.admin == 'true' }}
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
+      functions: ${{ github.event_name != 'pull_request' || steps.filter.outputs.functions == 'true' }}
       # The code each job checks, and the jobs that already passed on it.
       tree: ${{ steps.keys.outputs.tree }}
       mobile_key: ${{ steps.keys.outputs.mobile }}
@@ -84,7 +85,7 @@ jobs:
             const { TREE, MOBILE } = process.env;
             const keys = {
               lint: TREE, types: TREE, 'domain-tests': TREE, 'app-tests': TREE,
-              'build-website': TREE, 'build-admin': TREE,
+              'build-website': TREE, 'build-admin': TREE, deno: TREE,
               flutter: MOBILE, android: MOBILE, ios: MOBILE,
             };
             const passed = [];
@@ -127,6 +128,9 @@ jobs:
               - apps/admin/**
             mobile:
               - apps/mobile_app/**
+              - .github/workflows/ci.yml
+            functions:
+              - supabase/functions/**
               - .github/workflows/ci.yml
 
   lint:
@@ -273,6 +277,38 @@ jobs:
         uses: ./.github/actions/record-pass
         with:
           job: build-admin
+          key: ${{ needs.changes.outputs.tree }}
+
+  # The edge functions (supabase/functions) are Deno code, outside the npm
+  # workspaces: nothing above type-checks or tests them.
+  deno:
+    name: Deno
+    needs: changes
+    if: needs.changes.outputs.functions == 'true' && !contains(fromJSON(needs.changes.outputs.passed || '[]'), 'deno')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: "2.9.6"
+      # --node-modules-dir=none: the repository's package.json is not for
+      # Deno, the functions name their own npm:/jsr: versions. --no-lock: no
+      # deno.lock is kept (the deploy does not read one).
+      - name: Type-check every function
+        run: deno check --node-modules-dir=none --no-lock supabase/functions/*/index.ts
+      # No network: a test that reaches a real service is a mistake.
+      - name: Test the functions
+        run: deno test --node-modules-dir=none --no-lock --allow-env --allow-net=none supabase/functions
+      - name: Record the pass
+        if: needs.changes.outputs.tree != ''
+        uses: ./.github/actions/record-pass
+        with:
+          job: deno
           key: ${{ needs.changes.outputs.tree }}
 
   flutter:

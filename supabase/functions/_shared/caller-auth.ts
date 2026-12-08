@@ -11,7 +11,7 @@
 // - sync-drive-index accepts either the internal secret (cron) or a signed-in
 //   admin's session (the admin's /api/drive-sync forwards it), so the admin
 //   app never holds the internal secret.
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 
 function deny(status: number, error: string, headers: HeadersInit) {
   return new Response(JSON.stringify({ error }), {

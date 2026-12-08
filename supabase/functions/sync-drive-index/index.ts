@@ -10,8 +10,7 @@
 // POST /api/drive-sync, which forwards the signed-in admin's session; the
 // function verifies it through Supabase Auth and logs the run as that
 // admin's. The admin app never holds the internal secret.
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 import { requireInternalSecretOrAdmin } from "../_shared/caller-auth.ts";
 import {
@@ -130,7 +129,7 @@ async function closeRun(
     log("run_update_failed", { run_id: runId, message: error.message });
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   let supabase: Supabase;
   try {
     supabase = createClient<Database>(

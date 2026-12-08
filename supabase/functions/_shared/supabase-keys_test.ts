@@ -1,8 +1,5 @@
 // Run: npx -y deno test --node-modules-dir=none --allow-env=SUPABASE_SECRET_KEYS,SUPABASE_SERVICE_ROLE_KEY supabase/functions/_shared/supabase-keys_test.ts
-import {
-  assertEquals,
-  assertThrows,
-} from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assertEquals, assertThrows } from "jsr:@std/assert@1.0.19";
 import { findServiceKey, requireServiceKey } from "./supabase-keys.ts";
 
 function withEnv(env: Record<string, string | undefined>, fn: () => void) {

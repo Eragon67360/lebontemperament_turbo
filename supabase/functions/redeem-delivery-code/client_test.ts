@@ -1,5 +1,5 @@
 // Run: npx -y deno test --node-modules-dir=none supabase/functions/redeem-delivery-code/
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { callerIp, clientKey, httpStatus } from "./client.ts";
 
 Deno.test("the first forwarded address is the caller", () => {

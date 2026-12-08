@@ -1,7 +1,7 @@
 import {
   createClient,
   type SupabaseClient,
-} from "https://esm.sh/@supabase/supabase-js@2";
+} from "npm:@supabase/supabase-js@2.120.0";
 import { requireInternalSecret } from "../_shared/caller-auth.ts";
 import {
   getAccessToken,
@@ -16,6 +16,10 @@ import {
   planGroupPushes,
   pushCondition,
 } from "./target.ts";
+import {
+  fetchWithTimeout,
+  FCM_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -347,7 +351,7 @@ Deno.serve(async (req) => {
       },
     };
 
-    const fcmRes = await fetch(fcmUrl, {
+    const fcmRes = await fetchWithTimeout(FCM_TIMEOUT_MS, fcmUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -359,13 +363,10 @@ Deno.serve(async (req) => {
     if (!fcmRes.ok) {
       const errText = await fcmRes.text();
       console.error("FCM error:", fcmRes.status, errText);
-      return new Response(
-        JSON.stringify({ error: "FCM send failed", details: errText }),
-        {
-          status: 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+      return new Response(JSON.stringify({ error: "FCM send failed" }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     return new Response(JSON.stringify({ success: true }), {
@@ -373,7 +374,7 @@ Deno.serve(async (req) => {
     });
   } catch (err) {
     console.error("send-push-notification error:", err);
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
+    return new Response(JSON.stringify({ error: "Internal error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

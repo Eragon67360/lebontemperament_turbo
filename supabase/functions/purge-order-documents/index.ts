@@ -13,7 +13,7 @@
 // Body (optional): `{ "dry_run": true }` counts what it would remove and
 // changes nothing. Caller: the pg_cron job `purge-order-documents` (03:50
 // UTC, internal secret) or anyone holding that secret; nothing else.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 import { requireInternalSecret } from "../_shared/caller-auth.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
