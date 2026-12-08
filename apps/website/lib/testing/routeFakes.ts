@@ -1,7 +1,8 @@
 /**
  * Test doubles for the API route tests (run with tsx). Importing this module
  * makes every later import of the mailer, the Supabase clients, the site
- * settings, `server-only` and `next/server` load this module instead, so the
+ * settings, the sign-in checks (`@/utils/auth`), `server-only` and
+ * `next/server` load this module instead, so the
  * real route files run with no e-mail, no database and no request scope
  * (`after` only queues its task). Import it first, then load the routes with
  * `await import(…)`. Never imported by the app. Fake values only.
@@ -15,6 +16,7 @@ const REPLACED = new Set([
   "next/server",
   "@/lib/mail",
   "@/lib/siteSettings",
+  "@/utils/auth",
   "@/utils/supabase/admin",
   "@/utils/supabase/server",
 ]);
@@ -51,6 +53,64 @@ export function createMailer() {
 // @/lib/siteSettings
 export async function getContactEmail() {
   return "contact@example.org";
+}
+
+// @/utils/auth: who calls. `member` is what requireUser accepts (an account
+// with a profile row); null makes it answer `refusal`. The member's client
+// answers their own profile row and the rehearsals, and records each table
+// it reads.
+export type FakeMember = {
+  id: string;
+  email?: string;
+  displayName: string | null;
+};
+export const fakeRehearsals = [
+  { id: "rehearsal-1", name: "Répétition", date: "2026-12-12" },
+];
+export const auth = {
+  member: null as FakeMember | null,
+  refusal: { error: "Non authentifié", status: 401 } as {
+    error: string;
+    status: 401 | 403;
+  },
+  isAdmin: false,
+  reads: [] as string[],
+};
+function memberClient(member: FakeMember) {
+  return {
+    from(table: string) {
+      auth.reads.push(table);
+      const rows: unknown[] =
+        table === "profiles"
+          ? [{ id: member.id, display_name: member.displayName }]
+          : table === "rehearsals"
+            ? fakeRehearsals
+            : [];
+      const result = { data: rows, error: null };
+      const query = {
+        select: () => query,
+        eq: () => query,
+        order: () => query,
+        maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+        then<T>(resolve: (value: typeof result) => T) {
+          return Promise.resolve(result).then(resolve);
+        },
+      };
+      return query;
+    },
+  };
+}
+export async function requireUser() {
+  const member = auth.member;
+  if (!member) return { authorized: false as const, ...auth.refusal };
+  return {
+    authorized: true as const,
+    user: { id: member.id, email: member.email },
+    supabase: memberClient(member),
+  };
+}
+export async function checkAdminAuth() {
+  return { isAdmin: auth.isAdmin, user: null };
 }
 
 // next/server's after(): queued here, run by runAfterTasks().
@@ -122,6 +182,10 @@ export async function createClient() {
 }
 
 export function resetFakes() {
+  auth.member = null;
+  auth.refusal = { error: "Non authentifié", status: 401 };
+  auth.isAdmin = false;
+  auth.reads.length = 0;
   sentMail.length = 0;
   afterTasks.length = 0;
   inserted.length = 0;

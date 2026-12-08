@@ -25,7 +25,7 @@ const respond = ({ status, body }: PhotoResult) =>
 export async function POST(request: Request) {
   const auth = await requireUser();
   if (!auth.authorized)
-    return respond({ status: 401, body: { error: auth.error } });
+    return respond({ status: auth.status, body: { error: auth.error } });
 
   try {
     const form = await request.formData().catch(() => null);
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 export async function DELETE() {
   const auth = await requireUser();
   if (!auth.authorized)
-    return respond({ status: 401, body: { error: auth.error } });
+    return respond({ status: auth.status, body: { error: auth.error } });
 
   try {
     const store = supabasePhotoStore(auth.supabase, createAdminClient());

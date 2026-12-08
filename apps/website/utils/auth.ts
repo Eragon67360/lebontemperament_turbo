@@ -20,13 +20,38 @@ export type AuthorizationResult =
        */
       supabase: SupabaseClient<Database>;
     }
-  | { authorized: false; error: string; status: 401 };
+  | { authorized: false; error: string; status: 401 | 403 };
 
 const UNAUTHENTICATED = {
   authorized: false,
   error: "Non authentifié",
   status: 401,
 } as const;
+
+const NOT_A_MEMBER = {
+  authorized: false,
+  error: "Accès réservé aux membres",
+  status: 403,
+} as const;
+
+/**
+ * Whether `userId` has a `profiles` row, read with the caller's own client:
+ * row-level security lets every signed-in account read its own row
+ * ("Users can view own profile"), the same read as `keepMemberSession`. A
+ * failed read counts as no row.
+ */
+async function hasMemberProfile(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) console.error("[auth] Profile check failed:", error.code);
+  return !error && !!data;
+}
 
 /** Supabase client that sends the caller's access token on every request. */
 function createBearerClient(token: string) {
@@ -45,35 +70,42 @@ function createBearerClient(token: string) {
 }
 
 /**
- * Authenticates the caller of a route handler. The mobile app sends
+ * Authenticates the caller of a route handler: a member, that is an account
+ * with a `profiles` row, whatever its role. The mobile app sends
  * `Authorization: Bearer <Supabase access token>`; browsers send the session
  * cookie. A bearer token, when present, decides on its own (an invalid one is
  * refused rather than falling back to cookies). An anonymous sign-in is
- * refused like no session at all.
+ * refused like no session at all (401); an account without a profile row
+ * gets 403, as the sign-in paths sign such an account out
+ * (lib/memberSession.ts).
  */
 export async function requireUser(): Promise<AuthorizationResult> {
   const token = parseBearerToken((await headers()).get("authorization"));
 
+  let supabase: SupabaseClient<Database>;
+  let user: User | null;
   if (token) {
-    const supabase = createBearerClient(token);
+    supabase = createBearerClient(token);
     const { data, error } = await supabase.auth.getUser(token);
-    if (error || !isAccountUser(data.user)) {
-      return UNAUTHENTICATED;
-    }
-    return { authorized: true, user: data.user, supabase };
+    user = error ? null : data.user;
+  } else {
+    supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
   }
 
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!isAccountUser(data.user)) {
+  if (!isAccountUser(user)) {
     return UNAUTHENTICATED;
   }
-  return { authorized: true, user: data.user, supabase };
+  if (!(await hasMemberProfile(supabase, user.id))) {
+    return NOT_A_MEMBER;
+  }
+  return { authorized: true, user, supabase };
 }
 
 /**
  * @deprecated Former name of {@link requireUser}, the same function: any
- * signed-in account, whatever its role. Kept for the Drive routes.
+ * member, whatever their role. Kept for the Drive routes.
  */
 export const checkAuthorization = requireUser;
 

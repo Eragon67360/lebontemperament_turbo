@@ -2,15 +2,14 @@ import { errorCodes } from "@/lib/errorCodes";
 import { createMailer } from "@/lib/mail";
 import { readProfileName } from "@/lib/memberName";
 import { getContactEmail } from "@/lib/siteSettings";
-import type { Database } from "@repo/domain/database.types";
-import { parseBearerToken } from "@repo/domain/utils/bearer";
+import { requireUser } from "@/utils/auth";
 import { escapeHtml, escapeHtmlWithBreaks } from "@repo/domain/utils/html";
-import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
 // Contract used by the mobile app (support_contact_screen.dart): POST
 // { subject, message } with `Authorization: Bearer <access token>`; answers
-// { success, message } and the app shows `message` on failure.
+// { success, message } and the app shows `message` on failure. Members only
+// (utils/auth.ts requireUser: an account with a profile row).
 
 interface MobileContactBody {
   subject: string;
@@ -22,37 +21,30 @@ const SEND_FAILED = {
   message: "Une erreur est survenue lors de l'envoi du message",
 };
 
+const SESSION_INVALID = {
+  success: false,
+  message: "Session invalide ou expirée",
+};
+
+const NOT_A_MEMBER = {
+  success: false,
+  message: "Accès réservé aux membres",
+};
+
 export async function POST(request: NextRequest) {
   try {
-    const token = parseBearerToken(request.headers.get("Authorization"));
-    if (!token) {
+    // The caller's own client, so reading their profile goes through
+    // row-level security like any request from the app.
+    const auth = await requireUser();
+    if (!auth.authorized) {
       return NextResponse.json(
-        { success: false, message: "Non autorisé" },
-        { status: 401 },
+        auth.status === 403 ? NOT_A_MEMBER : SESSION_INVALID,
+        { status: auth.status },
       );
     }
-
-    // Acts as the caller, so reading their profile goes through row-level
-    // security like any request from the app.
-    const supabase = createClient<Database>(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      },
-    );
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser(token);
-
-    if (authError || !user?.email) {
-      return NextResponse.json(
-        { success: false, message: "Session invalide ou expirée" },
-        { status: 401 },
-      );
+    const { supabase, user } = auth;
+    if (!user.email) {
+      return NextResponse.json(SESSION_INVALID, { status: 401 });
     }
 
     const { subject, message } =
