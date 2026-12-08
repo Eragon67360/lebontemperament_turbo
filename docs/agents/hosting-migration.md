@@ -1,5 +1,7 @@
 # Handoff: moving the sites from Vercel to Hetzner + Coolify (2026-11-30)
 
+> **Status 2026-12-08:** production cut over on 2026-11-30 (release #858; DNS switched by the owner around 21:10 UTC; Coolify applications `website-production` and `admin-production` auto-deploy `main`). Steps 1 to 6 below are done; what remains is step 7 (two clean weeks, then pausing the Vercel projects, with the owner's go), the off-server backup of `sites-1` (step 1.2), and the server hardening listed in the overnight review of 2026-12-08 (owner steps: Hetzner firewall, Coolify settings, Traefik access-log retention). The table below is the state of 2026-11-30 before the cutover, kept for history.
+
 For the session that finishes the move, Claude or human. Read `CLAUDE.md`, [safety](safety.md), [workflow](workflow.md) and [release](release.md) first, then this page, then [DEPLOYMENT.md](../../DEPLOYMENT.md#self-hosted-hetzner--coolify), which describes the self-hosted setup itself. The owner wants this closed during the week of 2026-11-30.
 
 Everything below marked _measured_ was read on 2026-11-30 through the Coolify API, the Vercel API, GitHub Actions or this repository. The rest comes from the work sessions of 2026-11-05 and 2026-11-06.

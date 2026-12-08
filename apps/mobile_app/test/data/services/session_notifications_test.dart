@@ -39,6 +39,9 @@ class _Recorder {
   };
   final refreshes = StreamController<String>.broadcast();
 
+  /// How many times the scheduled reminders were cancelled.
+  int remindersCancelled = 0;
+
   late final SessionNotifications notifications = SessionNotifications(
     subscribe: (topic) async {
       if (failSubscribe) throw Exception('no network');
@@ -47,6 +50,7 @@ class _Recorder {
     unsubscribe: (topic) async => calls.add('unsubscribe:$topic'),
     deleteToken: () async => calls.add('deleteToken'),
     clearCache: () async => calls.add('clearCache'),
+    cancelReminders: () async => remindersCancelled++,
     readToken: () async => token,
     tokenRefreshes: refreshes.stream,
     registerDevice: (token) async {
@@ -176,6 +180,33 @@ void main() {
       'clearCache',
       'subscribe:public_concerts',
     ]);
+  });
+
+  test('rehearsal reminders are cancelled when the session ends, and are '
+      'left alone while it lasts', () async {
+    final r = _Recorder();
+    await r.notifications.handle(AuthChangeEvent.signedIn, _fakeSession());
+    await r.notifications.handle(
+      AuthChangeEvent.tokenRefreshed,
+      _fakeSession(),
+    );
+    expect(r.remindersCancelled, 0);
+
+    await r.notifications.handle(AuthChangeEvent.signedOut, null);
+    expect(r.remindersCancelled, 1);
+
+    // A start without a session (it ended while the app was closed).
+    final cold = _Recorder();
+    await cold.notifications.handle(AuthChangeEvent.initialSession, null);
+    expect(cold.remindersCancelled, 1);
+
+    // A start with a session keeps them.
+    final member = _Recorder();
+    await member.notifications.handle(
+      AuthChangeEvent.initialSession,
+      _fakeSession(),
+    );
+    expect(member.remindersCancelled, 0);
   });
 
   test('ignores token refreshes and profile updates', () async {

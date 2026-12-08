@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,7 +22,11 @@ import '../../helpers/screen_harness.dart';
 /// Deliveries in the app (#593): the code, the link, « Votre livraison »,
 /// the two discreet entry points, the routes and the push mapping.
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    // The passes are kept in the protected store, in memory here.
+    FlutterSecureStorage.setMockInitialValues({});
+  });
 
   /// The delivery routes inside a real GoRouter (the screens push, replace
   /// and ask whether they can pop), everything else faked.

@@ -5,18 +5,28 @@ name: Database backup
 # daily backups.
 #
 # The repo is public and anyone signed in to GitHub can download its
-# artifacts, so the dump is encrypted (AES-256) before upload. Secrets:
-#   SUPABASE_DB_URL    Session pooler connection string (Dashboard > Connect >
-#                      Session pooler; GitHub runners have no IPv6, so not the
-#                      direct db.<ref>.supabase.co host), with the password.
-#   BACKUP_PASSPHRASE  Long random passphrase, also kept in a password manager:
-#                      without it the backups can't be opened.
+# artifacts, so the dump is encrypted before upload:
+#   - to a public key when the repository variable BACKUP_AGE_RECIPIENT is set
+#     (an age public key, "age1…"; the private key stays in the password
+#     manager, never on GitHub): nothing stored in GitHub can open the dumps;
+#   - otherwise with the passphrase (AES-256), as before.
+# Secrets and variables:
+#   SUPABASE_DB_URL       Session pooler connection string (Dashboard > Connect >
+#                         Session pooler; GitHub runners have no IPv6, so not
+#                         the direct db.<ref>.supabase.co host), with the password.
+#   BACKUP_AGE_RECIPIENT  (variable, recommended) age public key. Create the pair
+#                         on a trusted computer: `age-keygen -o lbt-backup.key`
+#                         prints the public key; keep the key file in the
+#                         password manager, then delete it from the disk.
+#   BACKUP_PASSPHRASE     Long random passphrase, also kept in a password
+#                         manager; used only while BACKUP_AGE_RECIPIENT is unset.
 #
 # Not covered: Storage files (only their metadata rows), Edge Function code
 # (in this repo) and Vault secrets' values.
 #
 # Restore: download the artifact, then
-#   gpg --decrypt db-backup.tar.gz.gpg | tar xz
+#   age --decrypt -i lbt-backup.key db-backup.tar.gz.age | tar xz
+#   (or, for a dump made with the passphrase: gpg --decrypt db-backup.tar.gz.gpg | tar xz)
 #   psql "$DB_URL" -f roles.sql -f schema.sql -c 'SET session_replication_role = replica' -f data.sql
 # into an empty project (see supabase.com/docs/guides/platform/migrating-within-supabase).
 
@@ -61,22 +71,30 @@ jobs:
 
       - name: Encrypt
         env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          if [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::error::BACKUP_PASSPHRASE secret is missing"
-            exit 1
+          if [ -n "$BACKUP_AGE_RECIPIENT" ]; then
+            sudo apt-get install -y --no-install-recommends age >/dev/null
+            tar czf - -C backup . \
+              | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" -o db-backup.tar.gz.age
+          else
+            if [ -z "$BACKUP_PASSPHRASE" ]; then
+              echo "::error::Neither BACKUP_AGE_RECIPIENT nor BACKUP_PASSPHRASE is set"
+              exit 1
+            fi
+            echo "::warning::Encrypted with the passphrase: set the BACKUP_AGE_RECIPIENT variable to encrypt to a public key instead"
+            tar czf - -C backup . \
+              | gpg --batch --yes --pinentry-mode loopback \
+                  --passphrase-fd 3 3<<<"$BACKUP_PASSPHRASE" \
+                  --symmetric --cipher-algo AES256 -o db-backup.tar.gz.gpg
           fi
-          tar czf - -C backup . \
-            | gpg --batch --yes --pinentry-mode loopback \
-                --passphrase-fd 3 3<<<"$BACKUP_PASSPHRASE" \
-                --symmetric --cipher-algo AES256 -o db-backup.tar.gz.gpg
           rm -rf backup
-          ls -l db-backup.tar.gz.gpg
+          ls -l db-backup.tar.gz.*
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: db-backup-${{ github.run_id }}
-          path: db-backup.tar.gz.gpg
+          path: db-backup.tar.gz.*
           retention-days: 30
           if-no-files-found: error

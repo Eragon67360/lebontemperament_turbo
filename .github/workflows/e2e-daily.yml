@@ -35,7 +35,6 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   # Picks the target: staging and the dev branch, or an admin PR preview with
@@ -92,6 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Scheduled and manual runs test the dev branch (what staging serves).
           ref: ${{ needs.gate.outputs.ref }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -155,9 +155,14 @@ jobs:
     if: always() && needs.gate.outputs.preview != 'true' && contains(fromJSON('["success", "failure"]'), needs.test.result)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Opens, updates or closes the e2e-failure issue; the test jobs only read.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ needs.gate.outputs.ref }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

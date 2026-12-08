@@ -32,12 +32,15 @@ dependencies:
 
   # Social sign-in: Google through the system browser sheet
   # (ASWebAuthenticationSession / Custom Tabs), Apple natively on iOS.
-  flutter_web_auth_2: ^5.1.0
+  flutter_web_auth_2: ^6.1.0
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
 
   # Local Storage: settings and the offline cache (JSON).
   shared_preferences: ^2.5.4
+  # The session and the delivery passes: Keychain on iOS, a file encrypted
+  # with an Android Keystore key on Android.
+  flutter_secure_storage: ^11.2.0
 
   # Utilities
   logger: ^2.8.0
@@ -50,12 +53,12 @@ dependencies:
   uuid: ^4.6.0
 
   # Firebase (FCM push notifications)
-  firebase_core: ^4.15.0
-  firebase_messaging: ^16.7.0
+  firebase_core: ^4.15.2
+  firebase_messaging: ^16.7.1
 
   # Permissions & Notifications
   permission_handler: ^13.0.2
-  flutter_local_notifications: ^22.3.2
+  flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
 
   # Feature Specific
