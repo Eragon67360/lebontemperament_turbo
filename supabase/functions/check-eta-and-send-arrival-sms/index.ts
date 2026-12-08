@@ -9,6 +9,11 @@ import {
 } from "../_shared/delivery-push.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
 import {
+  claimArrivalMessage,
+  releaseArrivalMessage,
+  sendOnce,
+} from "./send-once.ts";
+import {
   fetchWithTimeout,
   OSRM_TIMEOUT_MS,
 } from "../_shared/fetchWithTimeout.ts";
@@ -129,39 +134,39 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // #593: phones linked in the app get a push, and nothing else. The
-      // SMS is the fallback for people who never opened the delivery in the
-      // app (or whose linked phones no longer receive pushes).
-      const pushed =
-        linked > 0
-          ? await pushToRecipient(
-              supabaseAdmin,
-              r.id,
-              deliveryMessage("arriving", r.id),
-            )
-          : 0;
+      const claimedAt = new Date().toISOString();
+      await sendOnce({
+        claim: () => claimArrivalMessage(supabaseAdmin, r.id, claimedAt),
+        send: async () => {
+          // #593: phones linked in the app get a push, and nothing else. The
+          // SMS is the fallback for people who never opened the delivery in
+          // the app (or whose linked phones no longer receive pushes).
+          const pushed =
+            linked > 0
+              ? await pushToRecipient(
+                  supabaseAdmin,
+                  r.id,
+                  deliveryMessage("arriving", r.id),
+                )
+              : 0;
+          if (pushed > 0) return true;
+          if (!hasPhone) return false;
 
-      let smsSent = false;
-      if (pushed === 0 && hasPhone) {
-        smsSent = await sendSms(
-          r.phone_number!,
-          arrivalSms({ label: r.label, code: r.code, siteUrl }),
-          // Pointless once those 5 minutes are over.
-          { ttlSeconds: 300, urgent: true },
-        );
-        if (smsSent) {
-          sentCount++;
-          console.log(`Sent 5-min-away SMS to recipient ${r.id}`);
-        }
-      }
-
-      // Once told, never again; a failed SMS is retried on the next run.
-      if (pushed > 0 || smsSent) {
-        await supabaseAdmin
-          .from("delivery_recipients")
-          .update({ eta_arrival_sms_sent_at: new Date().toISOString() })
-          .eq("id", r.id);
-      }
+          const smsSent = await sendSms(
+            r.phone_number!,
+            arrivalSms({ label: r.label, code: r.code, siteUrl }),
+            // Pointless once those 5 minutes are over.
+            { ttlSeconds: 300, urgent: true },
+          );
+          if (smsSent) {
+            sentCount++;
+            console.log(`Sent 5-min-away SMS to recipient ${r.id}`);
+          }
+          return smsSent;
+        },
+        // Nothing went out: the next run tries again.
+        release: () => releaseArrivalMessage(supabaseAdmin, r.id, claimedAt),
+      });
     }
 
     return new Response(JSON.stringify({ success: true, sentCount }), {
