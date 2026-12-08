@@ -113,6 +113,12 @@ export interface AbsentMember {
   /** ISO timestamps; absent when the profile did not carry them. */
   createdAt?: string | null;
   lastSignInAt?: string | null;
+  /**
+   * A roster row carries the same name under another address: most likely a
+   * second account of a current member, not someone who left (a member lost
+   * the account they used this way on 2026-10-11).
+   */
+  sameNameOnRoster?: { name: string; email: string };
 }
 
 export interface RowSummary {

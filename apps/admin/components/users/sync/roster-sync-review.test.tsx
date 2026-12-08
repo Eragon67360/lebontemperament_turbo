@@ -37,6 +37,15 @@ assert.match(stepper, /Étape en cours : <\/span>Vérifier/);
 assert.match(stepper, /Étape à venir : <\/span>Choisir/);
 assert.match(stepper, /Étape à venir : <\/span>Appliquer/);
 
+// --- The steps and what follows them (notices, groups, the result) are
+// siblings of one content area that spaces them: without it their borders
+// touched (December 2026) ---
+const content = html.match(
+  /<div class="([^"]*)"><ol [^>]*aria-label="Étapes de la synchronisation"/,
+)?.[1];
+assert.ok(content !== undefined, "the steps open the page's content area");
+assert.match(content, /(^| )space-y-6( |$)/);
+
 // --- The current step's number is white on the filled teal ---
 assert.match(stepper, /bg-primary-strong text-primary-foreground/);
 

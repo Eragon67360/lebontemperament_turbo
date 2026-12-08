@@ -67,7 +67,9 @@ test("the cookie banner lists only real services and refusing is one click", asy
     Object.defineProperty(navigator, "webdriver", { get: () => false }),
   );
   await page.goto("/", { waitUntil: "networkidle" });
-  const banner = page.getByRole("dialog", { name: /cookies/i });
+  // vanilla-cookieconsent 3.3 (#856) gives the non-blocking banner the role
+  // "region" (it was "dialog" in 3.1); the preferences modal stays a dialog.
+  const banner = page.getByRole("region", { name: /cookies/i });
   await expect(banner).toBeVisible();
   await expect(
     banner.getByRole("button", { name: "Tout refuser" }),

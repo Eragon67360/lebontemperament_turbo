@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import RouteNames from "@/utils/routes";
 import { createClient } from "@/utils/supabase/client";
+import { recoveryTokenHash } from "@repo/domain/utils/passwordRecovery";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +31,26 @@ export default function UpdatePasswordForm() {
     setLoading(true);
 
     try {
+      // The email's link carries a one-time token: verified here, on submit,
+      // it works on any device (and a mail scanner opening the link doesn't
+      // spend it). Old links carry a `code` the client exchanges by itself.
+      const tokenHash = recoveryTokenHash(window.location.search);
+      if (tokenHash) {
+        const { error: linkError } = await supabase.auth.verifyOtp({
+          type: "recovery",
+          token_hash: tokenHash,
+        });
+        if (linkError) {
+          toast.error("Lien expiré", {
+            description:
+              "Ce lien a expiré ou a déjà servi. Demandez-en un nouveau depuis « Mot de passe oublié ».",
+          });
+          return;
+        }
+        // Spent: a second try (a password refused, say) uses the session.
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+
       const { error } = await supabase.auth.updateUser({
         password: password,
       });

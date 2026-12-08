@@ -22,8 +22,10 @@ import {
 } from "@/utils/members/list";
 import {
   isAdminAccount,
+  isSecondAddress,
   RECENT_SIGN_IN_DAYS,
   reviewDeletion,
+  secondAddressNote,
   signedInRecently,
 } from "@/utils/roster/deletionReview";
 import type { AbsentMember } from "@repo/domain/roster/types";
@@ -32,6 +34,13 @@ import { useState } from "react";
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n > 1 ? many : one}`;
+
+const NOTHING_ACKNOWLEDGED = {
+  read: false,
+  admins: false,
+  second: false,
+  recent: false,
+};
 
 const DELETED = [
   "L’accès au site, à l’espace membres et à l’application (connexion, mot de passe, appareils des notifications).",
@@ -58,9 +67,10 @@ interface BulkDeleteDialogProps {
 
 /**
  * The confirmation of a bulk deletion (« Absents de la liste »): names every
- * account, sets the administrators and the recent sign-ins apart, says what
- * goes and what stays, and keeps the confirm disabled until the reading is
- * acknowledged (one tick, plus one for each kind of risky account).
+ * account, sets the administrators, the names still on the roster and the
+ * recent sign-ins apart, says what goes and what stays, and keeps the confirm
+ * disabled until the reading is acknowledged (one tick, plus one for each
+ * kind of risky account).
  */
 export function BulkDeleteDialog({
   open,
@@ -70,25 +80,21 @@ export function BulkDeleteDialog({
   isPending = false,
   now,
 }: BulkDeleteDialogProps) {
-  const [acknowledged, setAcknowledged] = useState({
-    read: false,
-    admins: false,
-    recent: false,
-  });
+  const [acknowledged, setAcknowledged] = useState(NOTHING_ACKNOWLEDGED);
   // Each opening asks for the ticks again.
-  useResetOnChange([open], () =>
-    setAcknowledged({ read: false, admins: false, recent: false }),
-  );
+  useResetOnChange([open], () => setAcknowledged(NOTHING_ACKNOWLEDGED));
 
   const today = now ?? new Date();
   const review = reviewDeletion(accounts, today);
   const count = accounts.length;
 
   const needsAdmins = review.admins.length > 0;
+  const needsSecond = review.secondAddresses.length > 0;
   const needsRecent = review.recent.length > 0;
   const ready =
     acknowledged.read &&
     (!needsAdmins || acknowledged.admins) &&
+    (!needsSecond || acknowledged.second) &&
     (!needsRecent || acknowledged.recent);
 
   return (
@@ -136,6 +142,28 @@ export function BulkDeleteDialog({
                 : "perd son accès"}{" "}
               à cette administration en même temps que{" "}
               {review.admins.length > 1 ? "leur compte" : "son compte"}.
+            </p>
+          </Callout>
+        )}
+        {needsSecond && (
+          <Callout
+            tone="danger"
+            title={
+              review.secondAddresses.length > 1
+                ? `${review.secondAddresses.length} noms figurent encore dans le tableau`
+                : "Ce nom figure encore dans le tableau"
+            }
+          >
+            <p>
+              {review.secondAddresses
+                .map((a) => a.displayName || a.email)
+                .join(", ")}{" "}
+              {review.secondAddresses.length > 1 ? "sont" : "est"} dans le
+              tableau avec une autre adresse : c’est sans doute un deuxième
+              compte, peut-être celui qui sert vraiment. Une fois supprimé, la
+              connexion avec cette adresse ne marche plus et le mot de passe
+              oublié n’envoie rien. Vérifiez quel compte la personne utilise ;
+              au besoin, changez plutôt l’adresse du tableau ou du compte.
             </p>
           </Callout>
         )}
@@ -214,6 +242,21 @@ export function BulkDeleteDialog({
               )}
             </Acknowledgement>
           )}
+          {needsSecond && (
+            <Acknowledgement
+              id="bulk-delete-second"
+              checked={acknowledged.second}
+              disabled={isPending}
+              onChange={(second) => setAcknowledged((a) => ({ ...a, second }))}
+            >
+              Je confirme supprimer{" "}
+              {plural(
+                review.secondAddresses.length,
+                "compte dont le nom est dans le tableau",
+                "comptes dont le nom est dans le tableau",
+              )}
+            </Acknowledgement>
+          )}
           {needsRecent && (
             <Acknowledgement
               id="bulk-delete-recent"
@@ -270,6 +313,9 @@ function AccountLine({ account, now }: { account: AbsentMember; now: Date }) {
             {ROLE_LABELS[account.role as Role] ?? account.role}
           </Badge>
         )}
+        {isSecondAddress(account) && (
+          <Badge variant="danger">Nom dans le tableau</Badge>
+        )}
         {recent && <Badge variant="warning">Connecté récemment</Badge>}
         {account.status === "en attente" && (
           <Badge variant="outline">Invitation non acceptée</Badge>
@@ -280,6 +326,11 @@ function AccountLine({ account, now }: { account: AbsentMember; now: Date }) {
         Dernière connexion : {lastSeenLabel(account.lastSignInAt, now)}
         {created && ` · compte créé le ${created}`}
       </p>
+      {account.sameNameOnRoster && (
+        <p className="text-note font-medium">
+          {secondAddressNote(account.sameNameOnRoster)}
+        </p>
+      )}
     </li>
   );
 }
