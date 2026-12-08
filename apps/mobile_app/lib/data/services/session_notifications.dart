@@ -12,6 +12,7 @@ import '../../features/onboarding/data/welcome_prefs.dart';
 import '../../features/public/data/public_concert_notifications.dart';
 import '../models/rehearsal.dart';
 import 'fcm_notification_handler.dart';
+import 'notification_service.dart';
 import 'storage_service.dart';
 
 /// Keeps push notifications and the local cache tied to the member's session.
@@ -36,7 +37,8 @@ import 'storage_service.dart';
 ///   still call the server): the token unregistered;
 /// - on sign-out (explicit, or a session Supabase could no longer refresh):
 ///   unsubscribed from every member topic, the FCM token deleted, the local
-///   cache cleared, then back on [publicTopic] like any visitor. A deleted
+///   cache cleared, the scheduled reminders cancelled, then back on
+///   [publicTopic] like any visitor. A deleted
 ///   token that was still registered is dropped by the server at its next
 ///   send.
 class SessionNotifications {
@@ -51,8 +53,10 @@ class SessionNotifications {
     required Future<void> Function(String token) unregisterDevice,
     Future<bool> Function()? publicConcertsWanted,
     Future<Set<GroupType>> Function()? rehearsalGroups,
+    Future<void> Function()? cancelReminders,
     Logger? logger,
-  }) : _publicConcertsWanted = publicConcertsWanted ?? _never,
+  }) : _cancelReminders = cancelReminders ?? _nothing,
+       _publicConcertsWanted = publicConcertsWanted ?? _never,
        _rehearsalGroups = rehearsalGroups ?? _allGroups,
        _subscribe = subscribe,
        _unsubscribe = unsubscribe,
@@ -86,12 +90,17 @@ class SessionNotifications {
   static const String publicTopic = 'public_concerts';
 
   static Future<bool> _never() async => false;
+  static Future<void> _nothing() async {}
   static Future<Set<GroupType>> _allGroups() async => GroupType.values.toSet();
 
   final Future<void> Function(String topic) _subscribe;
   final Future<void> Function(String topic) _unsubscribe;
   final Future<void> Function() _deleteToken;
   final Future<void> Function() _clearCache;
+
+  /// Removes the rehearsal and concert reminders scheduled on the phone:
+  /// they name members-only rehearsals and must not fire once signed out.
+  final Future<void> Function() _cancelReminders;
   final Future<String?> Function() _readToken;
   final Stream<String> _tokenRefreshes;
   final Future<void> Function(String token) _registerDevice;
@@ -111,6 +120,7 @@ class SessionNotifications {
       unsubscribe: FcmNotificationHandler.unsubscribeFromTopic,
       deleteToken: () => FirebaseMessaging.instance.deleteToken(),
       clearCache: () => DependencyInjection.getIt<StorageService>().clearAll(),
+      cancelReminders: () => NotificationService().cancelPendingNotifications(),
       readToken: FcmNotificationHandler.currentToken,
       tokenRefreshes: FirebaseMessaging.instance.onTokenRefresh,
       registerDevice: (token) async {
@@ -269,6 +279,8 @@ class SessionNotifications {
         } else {
           _signedIn = false;
           await _leaveMemberTopics();
+          // A session that ended while the app was closed.
+          await _run('cancelReminders', _cancelReminders);
           await _applyPublicTopic();
         }
       case AuthChangeEvent.signedIn:
@@ -278,6 +290,7 @@ class SessionNotifications {
         await _leaveMemberTopics();
         await _run('deleteToken', _deleteToken);
         await _run('clearCache', _clearCache);
+        await _run('cancelReminders', _cancelReminders);
         await _applyPublicTopic();
       case AuthChangeEvent.tokenRefreshed:
       case AuthChangeEvent.userUpdated:
