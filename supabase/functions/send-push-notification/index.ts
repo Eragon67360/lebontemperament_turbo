@@ -16,6 +16,10 @@ import {
   planGroupPushes,
   pushCondition,
 } from "./target.ts";
+import {
+  fetchWithTimeout,
+  FCM_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -347,7 +351,7 @@ Deno.serve(async (req) => {
       },
     };
 
-    const fcmRes = await fetch(fcmUrl, {
+    const fcmRes = await fetchWithTimeout(FCM_TIMEOUT_MS, fcmUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,

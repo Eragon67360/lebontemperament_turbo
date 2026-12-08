@@ -3,6 +3,10 @@ import { requireSuperadmin } from "../_shared/caller-auth.ts";
 import { deliveryMessage } from "../_shared/delivery-messages.ts";
 import { pushToRecipient } from "../_shared/delivery-push.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
+import {
+  fetchWithTimeout,
+  OSRM_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const OSRM_ROUTE_BASE = "https://router.project-osrm.org/route/v1/driving";
 
@@ -22,7 +26,7 @@ async function fetchOSRMLegDurations(
   const url = `${OSRM_ROUTE_BASE}/${coordsStr}?overview=false`;
 
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(OSRM_TIMEOUT_MS, url);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       code?: string;

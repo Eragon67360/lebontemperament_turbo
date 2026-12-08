@@ -4,6 +4,11 @@
 import { importPKCS8, SignJWT } from "npm:jose@5.10.0";
 
 import { DriveAccessError, type DriveItem, type DriveReader } from "./plan.ts";
+import {
+  fetchWithTimeout,
+  GOOGLE_API_TIMEOUT_MS,
+  GOOGLE_AUTH_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
@@ -85,14 +90,18 @@ export async function getDriveAccessToken(
     .setExpirationTime("55m")
     .sign(privateKey);
 
-  const tokenResponse = await fetch(tokenUri, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-  });
+  const tokenResponse = await fetchWithTimeout(
+    GOOGLE_AUTH_TIMEOUT_MS,
+    tokenUri,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion,
+      }),
+    },
+  );
 
   const body = (await tokenResponse.json()) as TokenResponse;
   if (!tokenResponse.ok || !body.access_token) {
@@ -113,9 +122,12 @@ async function driveGet<T extends DriveErrorBody>(
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetchImpl(url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    response = await fetchWithTimeout(
+      GOOGLE_API_TIMEOUT_MS,
+      url,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      fetchImpl,
+    );
   } catch (error) {
     throw new DriveAccessError(
       0,

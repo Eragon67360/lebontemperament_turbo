@@ -1,6 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { requireSuperadmin } from "../_shared/caller-auth.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
+import {
+  fetchWithTimeout,
+  OSRM_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const OSRM_BASE = "https://router.project-osrm.org";
 
@@ -155,7 +159,7 @@ Deno.serve(async (req) => {
         destination: hasDriver ? "last" : "any",
       });
       const osrmUrl = `${OSRM_BASE}/trip/v1/driving/${coordsStr}?${params}`;
-      const osrmRes = await fetch(osrmUrl);
+      const osrmRes = await fetchWithTimeout(OSRM_TIMEOUT_MS, osrmUrl);
 
       if (!osrmRes.ok) {
         throw new Error(`OSRM returned ${osrmRes.status}`);

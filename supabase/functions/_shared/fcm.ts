@@ -4,6 +4,11 @@
 // Used by every function that pushes, send-push-notification included (its
 // topics in target.ts, and the devices of a group event's members).
 import * as jose from "npm:jose@5.10.0";
+import {
+  FCM_TIMEOUT_MS,
+  fetchWithTimeout,
+  GOOGLE_AUTH_TIMEOUT_MS,
+} from "./fetchWithTimeout.ts";
 
 export interface ServiceAccount {
   project_id: string;
@@ -33,14 +38,18 @@ export async function getAccessToken(sa: ServiceAccount): Promise<string> {
     .setExpirationTime("1h")
     .sign(key);
 
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: jwt,
-    }),
-  });
+  const res = await fetchWithTimeout(
+    GOOGLE_AUTH_TIMEOUT_MS,
+    "https://oauth2.googleapis.com/token",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: jwt,
+      }),
+    },
+  );
   if (!res.ok) {
     throw new Error(`OAuth2 token failed: ${res.status} ${await res.text()}`);
   }
@@ -70,7 +79,8 @@ export async function sendToToken(
   token: string,
   msg: TokenMessage,
 ): Promise<SendResult> {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
+    FCM_TIMEOUT_MS,
     `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
     {
       method: "POST",
@@ -124,7 +134,8 @@ export async function sendToTopic(
   topic: string,
   msg: TokenMessage,
 ): Promise<boolean> {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
+    FCM_TIMEOUT_MS,
     `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
     {
       method: "POST",

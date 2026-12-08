@@ -8,6 +8,10 @@ import {
   pushToRecipient,
 } from "../_shared/delivery-push.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
+import {
+  fetchWithTimeout,
+  OSRM_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
 const ETA_THRESHOLD_SECONDS = 300; // 5 minutes
@@ -39,7 +43,7 @@ async function fetchOSRMDuration(
   const url = `${OSRM_BASE}/${coords}?overview=full&geometries=geojson`;
 
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(OSRM_TIMEOUT_MS, url);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       code?: string;
