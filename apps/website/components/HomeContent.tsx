@@ -26,7 +26,7 @@ import Link from "next/link";
 import { IoIosArrowRoundForward } from "react-icons/io";
 
 // Below-the-fold islands, fetched when their section comes near the viewport
-// (photo albums, the reCAPTCHA contact form) or when first opened (modal):
+// (photo albums, the contact form) or when first opened (modal):
 // none of them is needed to paint the hero.
 const ConcertPhotos = dynamic(() => import("@/components/ConcertPhotos"));
 const CDPochettePhotos = dynamic(() => import("@/components/CDPochettePhotos"));
