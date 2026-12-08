@@ -7,8 +7,8 @@ name: Mailing list check
 # running. A list is compared at most once every 6 days by this route, so
 # the second slot only runs when GitHub dropped the first one.
 #
-# Secret (optional): CRON_SECRET, the same value as the admin's CRON_SECRET
-# environment variable. Once the admin has it, calls without it are refused.
+# Secret (required): CRON_SECRET, the same value as the admin's CRON_SECRET
+# environment variable. The admin refuses every call while it has none.
 
 on:
   schedule:
