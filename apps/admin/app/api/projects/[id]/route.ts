@@ -1,5 +1,5 @@
 // app/api/projects/[id]/route.ts
-import { cloudinary } from "@/lib/cloudinary";
+import { destroyUploadedAsset } from "@/lib/cloudinaryAssets";
 import { PROJECT_COLUMNS } from "@/lib/columns";
 import { checkAuthorization } from "@/utils/auth";
 import {
@@ -7,6 +7,7 @@ import {
   revalidateWebsiteAfterResponse,
 } from "@/utils/revalidateWebsite";
 import { createClient } from "@/utils/supabase/server";
+import { isProjectImagePublicId } from "@/utils/uploads";
 import { NextResponse } from "next/server";
 
 export async function GET(
@@ -108,23 +109,19 @@ export async function DELETE(
 
     if (fetchError) throw fetchError;
 
-    // Delete images from Cloudinary
-    const imageFields = [
-      project?.image,
-      project?.banniere,
-      project?.image2,
-      project?.image3,
-    ].filter((img): img is string => Boolean(img));
-
-    if (imageFields.length > 0) {
-      const deletePromises = imageFields.map((publicId) =>
-        cloudinary.uploader.destroy(publicId).catch((error) => {
-          console.error(`Failed to delete ${publicId} from Cloudinary:`, error);
-          // Continue even if deletion fails
-        }),
-      );
-      await Promise.all(deletePromises);
-    }
+    // Delete its images from Cloudinary, when they sit where the story
+    // dialog uploads (Site/concerts/…). Anything else stays, such as the
+    // Site/home/concerts images the one-off import pointed at, which the
+    // website shows elsewhere too.
+    await Promise.all(
+      [project?.image, project?.banniere, project?.image2, project?.image3].map(
+        (publicId) =>
+          destroyUploadedAsset(publicId, {
+            resourceType: "image",
+            isOwn: isProjectImagePublicId,
+          }),
+      ),
+    );
 
     // Delete from database
     const { error } = await supabase.from("projects").delete().eq("id", id);
