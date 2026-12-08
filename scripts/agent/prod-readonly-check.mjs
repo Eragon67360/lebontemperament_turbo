@@ -3,8 +3,8 @@
 //
 //   SUPABASE_ACCESS_TOKEN=… node scripts/agent/prod-readonly-check.mjs
 //
-// The project ref is read from the `ref` claim of the public anon key
-// (NEXT_PUBLIC_SUPABASE_ANON_KEY from the environment or apps/website/.env.local).
+// The project ref is read from NEXT_PUBLIC_SUPABASE_URL (or the `ref` claim of
+// a legacy JWT anon key), from the environment or apps/website/.env.local.
 // Any production *write* (migration, function deploy, grant) is the owner's
 // decision: write a dedicated, single-purpose script and ask first.
 import { existsSync, readFileSync } from "node:fs";
@@ -28,13 +28,30 @@ const token = process.env.SUPABASE_ACCESS_TOKEN;
 const anonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
   fileEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-if (!token || !anonKey)
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? fileEnv.NEXT_PUBLIC_SUPABASE_URL;
+if (!token || (!anonKey && !supabaseUrl))
   throw new Error(
-    "Set SUPABASE_ACCESS_TOKEN and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+    "Set SUPABASE_ACCESS_TOKEN and NEXT_PUBLIC_SUPABASE_URL (or a JWT NEXT_PUBLIC_SUPABASE_ANON_KEY).",
   );
-const ref = JSON.parse(
-  Buffer.from(anonKey.split(".")[1], "base64url").toString(),
-).ref;
+
+/**
+ * The project ref: the first label of the project URL's host
+ * (`<ref>.supabase.co`), else the `ref` claim of a legacy JWT anon key. A
+ * publishable key (`sb_publishable_…`) carries no ref.
+ */
+function projectRef() {
+  if (supabaseUrl) {
+    const host = new URL(supabaseUrl).hostname;
+    if (host.endsWith(".supabase.co")) return host.split(".")[0];
+  }
+  const payload = anonKey?.split(".")[1];
+  if (payload) {
+    return JSON.parse(Buffer.from(payload, "base64url").toString()).ref;
+  }
+  throw new Error("Can't tell the project ref from the URL or the key.");
+}
+const ref = projectRef();
 
 async function sql(query) {
   const res = await fetch(
