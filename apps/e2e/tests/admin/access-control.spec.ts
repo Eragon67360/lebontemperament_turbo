@@ -89,10 +89,16 @@ test.describe("admin pages, anonymous", () => {
     const headers = response.headers();
     expect(headers["x-frame-options"]).toBe("SAMEORIGIN");
     expect(headers["x-content-type-options"]).toBe("nosniff");
-    expect(headers["referrer-policy"]).toBe("origin-when-cross-origin");
+    expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["permissions-policy"]).toContain("camera=()");
-    expect(headers["content-security-policy"]).toContain(
+    const csp = headers["content-security-policy"];
+    for (const directive of [
       "frame-ancestors 'self'",
-    );
+      "base-uri 'self'",
+      "object-src 'none'",
+      "form-action 'self'",
+    ]) {
+      expect(csp).toContain(directive);
+    }
   });
 });

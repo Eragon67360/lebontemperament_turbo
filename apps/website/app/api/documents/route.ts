@@ -15,7 +15,9 @@ import { NextResponse } from "next/server";
 export async function GET() {
   const auth = await requireUser();
   const supabase = auth.authorized ? auth.supabase : createPublicClient();
-  const { collections } = await listDocumentCollections(supabase);
+  const { collections } = await listDocumentCollections(supabase, {
+    member: auth.authorized,
+  });
 
   return NextResponse.json(
     { collections },

@@ -6,10 +6,15 @@ This Edge Function syncs future Google Calendar events into `public.rehearsals`.
 
 - `?mode=cron`: production sync, `timeMin = now`, no upper bound. The pg_cron job runs it at the top of every hour from 07:00 to 22:00 Europe/Paris (migration `20261009160000_rehearsal_sync_hourly.sql`); a run only re-reads the events Google changed since the last one.
 - `&silence=1` (any mode): no push notification for this run, e.g. for a one-off backfill.
+- `&allow_mass_delete=1` (any mode): lets this run delete rehearsals past the guard below.
 - `?mode=test`: 60-day window, real writes, push notifications silenced.
 - `?mode=dry-run`: 60-day window, no rehearsal writes, returns a diff plan.
 
 Every invocation must include `x-sync-secret`.
+
+## Mass-delete guard
+
+A rehearsal missing from Google's answer is deleted, with a « Répétition supprimée » push. A run skips those deletions (`delete-guard.ts`) when Google returns no event at all, or when it would remove more than 5 rehearsals and more than half of the future synced ones: the calendar id may point at another calendar, or the calendar was emptied by mistake. Creations and updates still go through; the run ends `partial` with a `delete_guard` error in `rehearsal_sync_logs.errors`, so `check-ops-alerts` reports it. If the removals are intended, run once by hand with `?mode=cron&allow_mass_delete=1` (add `&silence=1` to delete without pushes).
 
 ## Required Edge Function secrets
 

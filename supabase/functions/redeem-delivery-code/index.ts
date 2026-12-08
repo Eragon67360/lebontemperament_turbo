@@ -10,7 +10,7 @@
 //       404 {status:"not_found"} · 400 {status:"invalid"} · 429 {status:"rate_limited"}
 //   { "action": "forget", "tracking_token": "...", "fcm_token": "..." }
 //     → 200 {status:"ok"}: that phone stops receiving the delivery's pushes.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 import { callerIp, clientKey, httpStatus } from "./client.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";

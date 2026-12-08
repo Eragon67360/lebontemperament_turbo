@@ -1,7 +1,9 @@
 // app/api/files/route.ts
 import { FILE_COLUMNS } from "@/lib/columns";
-import { CreateFileDTO } from "@/types/files";
+import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
+import { fileCreateSchema } from "@/utils/storageExplorer/apiSchemas";
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -43,9 +45,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await query;
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return databaseErrorResponse(error, "Failed to fetch files");
 
   return NextResponse.json(data);
 }
@@ -59,18 +59,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = await createClient();
-  const file: CreateFileDTO = await request.json();
+  // The row of the file the explorer has just uploaded; nothing else.
+  const parsed = parsePatchBody(fileCreateSchema, await readJson(request));
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status },
+    );
+  }
 
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("files")
-    .insert([{ ...file, uploaded_by: authCheck?.user?.id }])
+    .insert([{ ...parsed.data, uploaded_by: authCheck.user.id }])
     .select(FILE_COLUMNS)
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return databaseErrorResponse(error, "Failed to save the file");
 
   return NextResponse.json(data);
 }

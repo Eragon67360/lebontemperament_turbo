@@ -3,7 +3,9 @@
 // Who may frame the website (next.config.js headers): the admin, whose story
 // preview shows a concert page in a frame, and outside production builds an
 // admin dev server on this machine (port 3002). A production build never
-// allows a local origin, even when NEXT_PUBLIC_ADMIN_URL is missing.
+// allows a local origin, even when NEXT_PUBLIC_ADMIN_URL is missing. The
+// same policy restricts <base>, plugins and where forms post, and the
+// referrer sent to other sites.
 import assert from "node:assert/strict";
 import nextConfig from "../next.config.js";
 
@@ -37,9 +39,22 @@ async function frameAncestors(env: Env): Promise<string[]> {
       .flatMap((rule) => rule.headers)
       .find((header) => header.key === "Content-Security-Policy");
     assert.ok(csp, "every page sends a Content-Security-Policy");
-    const match = csp.value.match(/^frame-ancestors ([^;]+);$/);
-    assert.ok(match?.[1], `unexpected policy: ${csp.value}`);
-    return match[1].split(" ");
+    assert.match(csp.value, /;$/);
+    const directives = csp.value
+      .slice(0, -1)
+      .split("; ")
+      .map((directive) => directive.split(" "));
+    assert.deepEqual(
+      directives.map(([name]) => name),
+      ["frame-ancestors", "base-uri", "object-src", "form-action"],
+      `unexpected policy: ${csp.value}`,
+    );
+    assert.deepEqual(directives.slice(1), [
+      ["base-uri", "'self'"],
+      ["object-src", "'none'"],
+      ["form-action", "'self'"],
+    ]);
+    return directives[0]!.slice(1);
   } finally {
     names.forEach((name, i) => apply(name, saved[i]));
   }
@@ -96,5 +111,13 @@ assert.deepEqual(
   await frameAncestors({ NEXT_PUBLIC_ADMIN_URL: "http://localhost:3001" }),
   ["'self'", "http://localhost:3001", ...LOCAL_ORIGINS],
 );
+
+// The referrer other sites get: the origin only, nothing from https to http.
+{
+  const referrer = (await nextConfig.headers())
+    .flatMap((rule) => rule.headers)
+    .find((header) => header.key === "Referrer-Policy");
+  assert.equal(referrer?.value, "strict-origin-when-cross-origin");
+}
 
 console.log("✔ frame-ancestors: local origins only outside production");

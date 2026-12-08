@@ -2,6 +2,7 @@
 
 import { login } from "@/app/auth/login/actions";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { loginErrorMessage } from "@/lib/loginErrors";
 import RouteNames from "@/utils/routes";
 import { loadBrowserClient } from "@/utils/supabase/lazy";
 import {
@@ -20,17 +21,9 @@ import { useEffect, useState, useTransition } from "react";
 import { FcGoogle } from "react-icons/fc";
 import { FiLoader } from "react-icons/fi";
 
-const OAUTH_ERROR_MESSAGES: Record<string, string> = {
-  signup_disabled: "Ce compte n'existe pas dans notre base de données",
-  access_denied: "L'accès a été refusé.",
-  inactive_account: "Votre compte n'est pas actif ou n'existe pas.",
-  auth_callback_error: "Erreur lors de l'authentification.",
-};
-
 export default function LoginForm() {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
-  const errorDescription = searchParams.get("error_description");
   const { setUser } = useAuth();
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -44,18 +37,15 @@ export default function LoginForm() {
     const parsedHash = new URLSearchParams(hashParams);
     const errorCode = parsedHash.get("error_code");
 
-    if (error || errorCode) {
-      const errorMessage =
-        OAUTH_ERROR_MESSAGES[errorCode || error || ""] ||
-        errorDescription?.replace(/\+/g, " ") ||
-        ERROR_MESSAGES[error as keyof typeof ERROR_MESSAGES] ||
-        "Une erreur est survenue lors de la connexion";
-
+    // A fixed sentence per known code; the address's own text is never
+    // shown (lib/loginErrors.ts).
+    const errorMessage = loginErrorMessage(error, errorCode);
+    if (errorMessage) {
       toast.danger("Erreur de connexion", {
         description: errorMessage,
       });
     }
-  }, [error, errorDescription]);
+  }, [error]);
 
   const handleGoogleSignIn = async () => {
     try {

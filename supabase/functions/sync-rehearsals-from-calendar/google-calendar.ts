@@ -1,6 +1,11 @@
-import { importPKCS8, SignJWT } from "npm:jose@5.2.0";
+import { importPKCS8, SignJWT } from "npm:jose@5.10.0";
 
 import type { GoogleCalendarEvent } from "./types.ts";
+import {
+  fetchWithTimeout,
+  GOOGLE_API_TIMEOUT_MS,
+  GOOGLE_AUTH_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 // Only asked for when the location write-back runs.
@@ -80,14 +85,18 @@ async function getAccessToken(
     .setExpirationTime("55m")
     .sign(privateKey);
 
-  const tokenResponse = await fetch(tokenUri, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-  });
+  const tokenResponse = await fetchWithTimeout(
+    GOOGLE_AUTH_TIMEOUT_MS,
+    tokenUri,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion,
+      }),
+    },
+  );
 
   const body = (await tokenResponse.json()) as TokenResponse;
   if (!tokenResponse.ok || !body.access_token) {
@@ -129,7 +138,8 @@ export async function fetchCalendarEvents({
     if (timeMax) params.set("timeMax", timeMax);
     if (pageToken) params.set("pageToken", pageToken);
 
-    const response = await fetch(
+    const response = await fetchWithTimeout(
+      GOOGLE_API_TIMEOUT_MS,
       `${EVENTS_BASE}/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
       {
         headers: {
@@ -205,7 +215,8 @@ export async function patchEventLocations({
 
   for (const patch of patches) {
     try {
-      const response = await fetch(
+      const response = await fetchWithTimeout(
+        GOOGLE_API_TIMEOUT_MS,
         `${EVENTS_BASE}/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(patch.eventId)}?sendUpdates=none`,
         {
           method: "PATCH",

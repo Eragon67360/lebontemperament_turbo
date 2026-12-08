@@ -5,6 +5,7 @@ import {
   readJson,
 } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -24,8 +25,10 @@ export async function GET() {
     .order("display_order", { ascending: true });
 
   if (error) {
-    console.error("Error fetching hero stats:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return databaseErrorResponse(
+      error,
+      "Erreur lors du chargement des chiffres clés",
+    );
   }
 
   return NextResponse.json(data);
@@ -63,8 +66,10 @@ export async function POST(request: Request) {
       .single();
 
     if (error) {
-      console.error("Error creating hero stat:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return databaseErrorResponse(
+        error,
+        "Erreur lors de la création du chiffre clé",
+      );
     }
 
     return NextResponse.json(data, { status: 201 });
@@ -105,8 +110,10 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error) {
-      console.error("Error updating hero stat:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return databaseErrorResponse(
+        error,
+        "Erreur lors de la modification du chiffre clé",
+      );
     }
 
     return NextResponse.json(data);
@@ -144,8 +151,10 @@ export async function DELETE(request: Request) {
       .eq("id", id);
 
     if (error) {
-      console.error("Error deleting hero stat:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return databaseErrorResponse(
+        error,
+        "Erreur lors de la suppression du chiffre clé",
+      );
     }
 
     return NextResponse.json({ success: true });

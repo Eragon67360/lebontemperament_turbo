@@ -1,9 +1,5 @@
 // Run: npx -y deno test --node-modules-dir=none supabase/functions/_shared/sms-gateway_test.ts
-import {
-  assert,
-  assertEquals,
-  assertMatch,
-} from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1.0.19";
 import { gatewayCipher, gatewayMessage } from "./sms-gateway.ts";
 
 function fromBase64(s: string): Uint8Array {

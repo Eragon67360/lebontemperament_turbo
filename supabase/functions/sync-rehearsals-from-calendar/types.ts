@@ -80,7 +80,14 @@ export interface RehearsalUpsert {
 export interface SyncError {
   event_id?: string;
   phase:
-    "google" | "extract" | "times" | "write" | "log" | "auth" | "writeback";
+    | "google"
+    | "extract"
+    | "times"
+    | "write"
+    | "log"
+    | "auth"
+    | "writeback"
+    | "delete_guard";
   message: string;
 }
 

@@ -1,9 +1,5 @@
 // Run: npx -y deno test --node-modules-dir=none supabase/functions/sync-drive-index/
-import {
-  assert,
-  assertEquals,
-  assertRejects,
-} from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.19";
 import {
   CRON_REMOVALS_REFUSED,
   DriveAccessError,

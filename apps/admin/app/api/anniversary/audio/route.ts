@@ -1,4 +1,4 @@
-import { cloudinary } from "@/lib/cloudinary";
+import { destroyUploadedAsset } from "@/lib/cloudinaryAssets";
 import { ANNIVERSARY_AUDIO_MEMORY_COLUMNS } from "@/lib/columns";
 import {
   audioMemoryPatchSchema,
@@ -7,6 +7,7 @@ import {
 } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
 import { createClient } from "@/utils/supabase/server";
+import { isAnniversaryPublicId } from "@/utils/uploads";
 import { NextResponse } from "next/server";
 
 // GET - Fetch all audio memories
@@ -163,18 +164,11 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Delete from Cloudinary if audio_url exists
-    if (audioRecord?.audio_url) {
-      try {
-        await cloudinary.uploader.destroy(audioRecord.audio_url, {
-          resource_type: "raw", // Audio files are stored as 'raw' in Cloudinary
-        });
-        console.log("Deleted audio from Cloudinary:", audioRecord.audio_url);
-      } catch (cloudinaryError) {
-        console.error("Error deleting from Cloudinary:", cloudinaryError);
-        // Continue with database deletion even if Cloudinary fails
-      }
-    }
+    // Its file goes too, when it is one the campaign screens uploaded.
+    await destroyUploadedAsset(audioRecord?.audio_url, {
+      resourceType: "raw",
+      isOwn: isAnniversaryPublicId,
+    });
 
     // Delete from database
     const { error } = await supabase

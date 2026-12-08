@@ -154,6 +154,24 @@ export function workFileStoragePath(
   return `${programId}/${groupId}/${now}_${storageSafeName(fileName)}`;
 }
 
+/** The name part `workFileStoragePath` writes: `<timestamp>_<safe name>`. */
+const STORED_NAME = /^\d{1,16}_[A-Za-z0-9._-]{1,120}$/;
+
+/**
+ * Whether `path` is where `workFileStoragePath` puts a file of this program
+ * and group: `<program>/<group>/<timestamp>_<safe name>`, one level, nothing
+ * else. The file row's path is what a later delete removes from the bucket.
+ */
+export function isWorkFileStoragePath(
+  path: string,
+  programId: string,
+  groupId: string,
+): boolean {
+  const prefix = `${programId}/${groupId}/`;
+  if (!path.startsWith(prefix)) return false;
+  return STORED_NAME.test(path.slice(prefix.length));
+}
+
 /** Storage removes at most 1,000 objects per request. */
 export const STORAGE_REMOVE_BATCH = 1000;
 

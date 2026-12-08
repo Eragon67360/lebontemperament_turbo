@@ -1,5 +1,4 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { requireInternalSecret } from "../_shared/caller-auth.ts";
 import { deliveryMessage } from "../_shared/delivery-messages.ts";
 import { arrivalSms } from "../_shared/delivery-sms.ts";
@@ -9,6 +8,15 @@ import {
   pushToRecipient,
 } from "../_shared/delivery-push.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
+import {
+  claimArrivalMessage,
+  releaseArrivalMessage,
+  sendOnce,
+} from "./send-once.ts";
+import {
+  fetchWithTimeout,
+  OSRM_TIMEOUT_MS,
+} from "../_shared/fetchWithTimeout.ts";
 
 const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
 const ETA_THRESHOLD_SECONDS = 300; // 5 minutes
@@ -40,7 +48,7 @@ async function fetchOSRMDuration(
   const url = `${OSRM_BASE}/${coords}?overview=full&geometries=geojson`;
 
   try {
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(OSRM_TIMEOUT_MS, url);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       code?: string;
@@ -54,7 +62,7 @@ async function fetchOSRMDuration(
   }
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   // Only the pg_cron job may trigger arrival SMS.
   const refused = requireInternalSecret(req);
   if (refused) return refused;
@@ -126,39 +134,39 @@ serve(async (req) => {
         continue;
       }
 
-      // #593: phones linked in the app get a push, and nothing else. The
-      // SMS is the fallback for people who never opened the delivery in the
-      // app (or whose linked phones no longer receive pushes).
-      const pushed =
-        linked > 0
-          ? await pushToRecipient(
-              supabaseAdmin,
-              r.id,
-              deliveryMessage("arriving", r.id),
-            )
-          : 0;
+      const claimedAt = new Date().toISOString();
+      await sendOnce({
+        claim: () => claimArrivalMessage(supabaseAdmin, r.id, claimedAt),
+        send: async () => {
+          // #593: phones linked in the app get a push, and nothing else. The
+          // SMS is the fallback for people who never opened the delivery in
+          // the app (or whose linked phones no longer receive pushes).
+          const pushed =
+            linked > 0
+              ? await pushToRecipient(
+                  supabaseAdmin,
+                  r.id,
+                  deliveryMessage("arriving", r.id),
+                )
+              : 0;
+          if (pushed > 0) return true;
+          if (!hasPhone) return false;
 
-      let smsSent = false;
-      if (pushed === 0 && hasPhone) {
-        smsSent = await sendSms(
-          r.phone_number!,
-          arrivalSms({ label: r.label, code: r.code, siteUrl }),
-          // Pointless once those 5 minutes are over.
-          { ttlSeconds: 300, urgent: true },
-        );
-        if (smsSent) {
-          sentCount++;
-          console.log(`Sent 5-min-away SMS to recipient ${r.id}`);
-        }
-      }
-
-      // Once told, never again; a failed SMS is retried on the next run.
-      if (pushed > 0 || smsSent) {
-        await supabaseAdmin
-          .from("delivery_recipients")
-          .update({ eta_arrival_sms_sent_at: new Date().toISOString() })
-          .eq("id", r.id);
-      }
+          const smsSent = await sendSms(
+            r.phone_number!,
+            arrivalSms({ label: r.label, code: r.code, siteUrl }),
+            // Pointless once those 5 minutes are over.
+            { ttlSeconds: 300, urgent: true },
+          );
+          if (smsSent) {
+            sentCount++;
+            console.log(`Sent 5-min-away SMS to recipient ${r.id}`);
+          }
+          return smsSent;
+        },
+        // Nothing went out: the next run tries again.
+        release: () => releaseArrivalMessage(supabaseAdmin, r.id, claimedAt),
+      });
     }
 
     return new Response(JSON.stringify({ success: true, sentCount }), {
@@ -166,7 +174,7 @@ serve(async (req) => {
     });
   } catch (err) {
     console.error("Error in check-eta-and-send-arrival-sms:", err);
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
+    return new Response(JSON.stringify({ error: "Internal error" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });

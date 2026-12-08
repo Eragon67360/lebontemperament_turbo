@@ -5,6 +5,8 @@
 // logs its error otherwise (never the text, which holds the recipient's name
 // and code, nor the number).
 
+import { fetchWithTimeout, SMS_TIMEOUT_MS } from "./fetchWithTimeout.ts";
+
 /** Whether the Twilio secrets are set. */
 export function twilioConfigured(): boolean {
   return !!(
@@ -27,7 +29,8 @@ export async function sendTwilioSms(
     return false;
   }
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
+      SMS_TIMEOUT_MS,
       `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
       {
         method: "POST",

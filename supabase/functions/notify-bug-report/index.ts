@@ -12,7 +12,7 @@
 import {
   createClient,
   type SupabaseClient,
-} from "https://esm.sh/@supabase/supabase-js@2";
+} from "npm:@supabase/supabase-js@2.120.0";
 
 import { requireInternalSecret } from "../_shared/caller-auth.ts";
 import {

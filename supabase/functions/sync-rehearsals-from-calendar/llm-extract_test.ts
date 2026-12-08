@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.19";
 import { applyGroupRules, extractRehearsalFields } from "./llm-extract.ts";
 import { LlmExtractionSchema } from "./types.ts";
 

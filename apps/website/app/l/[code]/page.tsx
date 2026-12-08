@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/clientIp";
 import { isValidDeliveryCode, normalizeDeliveryCode } from "@/lib/deliveryCode";
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { Metadata } from "next";
@@ -32,11 +33,13 @@ type RedeemResult =
  * the same value and shares the counter. The address itself is never logged
  * or stored.
  */
-function rateLimitKey(forwardedFor: string | null, realIp: string | null) {
+function rateLimitKey(ip: string | null) {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) return null;
-  const ip = forwardedFor?.split(",")[0]?.trim() || realIp?.trim() || "unknown";
-  return createHmac("sha256", secret).update(ip).digest("hex");
+  // One shared counter ("unknown") only when the proxy reported no address.
+  return createHmac("sha256", secret)
+    .update(ip ?? "unknown")
+    .digest("hex");
 }
 
 /**
@@ -61,11 +64,10 @@ export default async function DeliveryCodePage({
     return <CodeStatusPage status="not_found" />;
   }
 
-  const requestHeaders = await headers();
-  const client = rateLimitKey(
-    requestHeaders.get("x-forwarded-for"),
-    requestHeaders.get("x-real-ip"),
-  );
+  // The visitor's address as the reverse proxy reports it (lib/clientIp.ts).
+  const ip = clientIp(await headers());
+  if (!ip) console.warn("[l/code] no client IP, shared attempt counter");
+  const client = rateLimitKey(ip);
   if (!client) {
     console.error("[l/code] SUPABASE_SERVICE_ROLE_KEY is not set");
     return <CodeStatusPage status="error" />;
