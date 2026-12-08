@@ -2,9 +2,10 @@
 <!--
   Android 12+ backup and device-to-device transfer rules.
 
-  The Supabase session (refresh token) lives in shared preferences and the
-  members' cache (events, concerts, rehearsals, profile) in Hive files: none
-  of it may leave the device. allowBackup="false" already disables cloud
+  The Supabase session (refresh token) and the delivery passes live in the
+  protected store (a file encrypted with an Android Keystore key, useless on
+  another phone), the settings and the members' cache (events, concerts,
+  rehearsals) in shared preferences: none of it may leave the device. allowBackup="false" already disables cloud
   backup; these rules also keep the data out of device-to-device transfers,
   which allowBackup no longer controls on Android 12+.
 -->

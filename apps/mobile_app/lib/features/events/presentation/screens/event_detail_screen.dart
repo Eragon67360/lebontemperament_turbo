@@ -4,13 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lebontemperament/core/theme/app_fonts.dart';
 import 'package:lebontemperament/core/widgets/fade_in_up.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/models/event.dart';
 import '../../../../data/models/event_document.dart';
 import '../../../../data/providers/data_providers.dart';
 import '../../../../data/services/events_service.dart';
 import '../../../../core/utils/date_utils.dart' as app_date_utils;
+import '../../../../core/utils/safe_url.dart';
 import '../../../../core/utils/text_scale.dart';
 
 // IMPORTANT: This screen expects a provider that can fetch a single event by its ID.
@@ -449,13 +449,7 @@ class _DocumentTile extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     HapticFeedback.lightImpact();
-    var opened = false;
-    try {
-      opened = await launchUrl(
-        Uri.parse(urlOf(document)),
-        mode: LaunchMode.externalApplication,
-      );
-    } catch (_) {}
+    final opened = await safeLaunchUrl(urlOf(document));
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Impossible d’ouvrir le document.')),

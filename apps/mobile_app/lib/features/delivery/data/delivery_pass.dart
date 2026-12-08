@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/storage/migrating_secure_store.dart';
 
 /// A delivery this phone follows (#593): what the server gave back for a
 /// redeemed code. No account, no name beyond the recipient's own label.
@@ -64,16 +64,19 @@ class DeliveryPass {
   int get hashCode => Object.hash(recipientId, trackingToken, code, label);
 }
 
-/// The passes kept on the phone, as one JSON list in SharedPreferences.
+/// The passes kept on the phone, as one JSON list. A pass holds the
+/// recipient's tracking token, so the list lives in the platform's protected
+/// store; a list an earlier version left in the preferences is moved there.
 class DeliveryPassStore {
-  const DeliveryPassStore();
+  const DeliveryPassStore({this.store = const MigratingSecureStore()});
+
+  final MigratingSecureStore store;
 
   static const String key = 'delivery_passes';
 
   Future<List<DeliveryPass>> all() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(key);
+      final raw = await store.read(key);
       if (raw == null || raw.isEmpty) return const [];
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
@@ -105,11 +108,10 @@ class DeliveryPassStore {
   }
 
   Future<void> _write(List<DeliveryPass> passes) async {
-    final prefs = await SharedPreferences.getInstance();
     if (passes.isEmpty) {
-      await prefs.remove(key);
+      await store.delete(key);
     } else {
-      await prefs.setString(
+      await store.write(
         key,
         jsonEncode(passes.map((p) => p.toJson()).toList()),
       );
