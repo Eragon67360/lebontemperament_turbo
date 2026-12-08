@@ -275,6 +275,6 @@ Deno.serve(async (req) => {
     return jsonResponse({ firing, sent, devices: tokens.length });
   } catch (err) {
     log("error", { error: (err as Error).message });
-    return jsonResponse({ error: (err as Error).message }, 500);
+    return jsonResponse({ error: "Internal error" }, 500);
   }
 });

@@ -100,7 +100,16 @@ Deno.serve(async (req) => {
       claim = r.invited_at
         ? claim.eq("invited_at", r.invited_at)
         : claim.is("invited_at", null);
-      const { data: claimed } = await claim.select("id");
+      const { data: claimed, error: claimError } = await claim.select("id");
+      if (claimError) {
+        // Not claimed, so not sent: counted, the driver can send again.
+        failedCount++;
+        console.error(
+          `Invitation not sent to recipient ${r.id}, the claim failed:`,
+          claimError.message,
+        );
+        continue;
+      }
       if (!claimed?.length) continue;
 
       const sent = await sendSms(
@@ -111,10 +120,16 @@ Deno.serve(async (req) => {
         sentCount++;
       } else {
         failedCount++;
-        await supabaseAdmin
+        const { error: releaseError } = await supabaseAdmin
           .from("delivery_recipients")
           .update({ invited_at: r.invited_at })
           .eq("id", r.id);
+        if (releaseError) {
+          console.error(
+            `Recipient ${r.id} stays marked as invited although the SMS failed:`,
+            releaseError.message,
+          );
+        }
       }
     }
 

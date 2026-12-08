@@ -363,13 +363,10 @@ Deno.serve(async (req) => {
     if (!fcmRes.ok) {
       const errText = await fcmRes.text();
       console.error("FCM error:", fcmRes.status, errText);
-      return new Response(
-        JSON.stringify({ error: "FCM send failed", details: errText }),
-        {
-          status: 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
+      return new Response(JSON.stringify({ error: "FCM send failed" }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     return new Response(JSON.stringify({ success: true }), {
@@ -377,7 +374,7 @@ Deno.serve(async (req) => {
     });
   } catch (err) {
     console.error("send-push-notification error:", err);
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
+    return new Response(JSON.stringify({ error: "Internal error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

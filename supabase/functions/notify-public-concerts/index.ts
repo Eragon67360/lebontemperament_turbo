@@ -125,6 +125,6 @@ Deno.serve(async (req) => {
     return jsonResponse({ today, due: due.length, delivered });
   } catch (err) {
     log("error", { error: (err as Error).message });
-    return jsonResponse({ error: (err as Error).message }, 500);
+    return jsonResponse({ error: "Internal error" }, 500);
   }
 });

@@ -67,7 +67,13 @@ export async function pushToRecipient(
       const result = await sendToToken(sa, token, device.fcm_token, msg);
       if (result === "sent") sent++;
       if (result === "unregistered") {
-        await admin.from("delivery_devices").delete().eq("id", device.id);
+        const { error: dropError } = await admin
+          .from("delivery_devices")
+          .delete()
+          .eq("id", device.id);
+        if (dropError) {
+          console.error("delivery_devices delete failed:", dropError.message);
+        }
       }
     }
     return sent;
