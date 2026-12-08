@@ -1,5 +1,6 @@
 // Normalisation of the member roster: headers and cell values. Pure.
 
+import { isValidEmail as isSharedValidEmail } from "../utils/email";
 import type { RosterField } from "./types";
 import { REQUIRED_ROSTER_FIELDS, ROSTER_FIELDS } from "./types";
 
@@ -156,10 +157,8 @@ export function normalizeEmail(value: string | null | undefined): string {
 }
 
 // Deliberately loose: one `@`, something on both sides, a dot in the domain.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function isValidEmail(email: string): boolean {
-  return EMAIL_PATTERN.test(email);
+  return isSharedValidEmail(email);
 }
 
 // Several numbers in one cell: « 06… / 06… », « , », « ; », « ou ».

@@ -1,4 +1,5 @@
 // utils/mailing-list/schemas.ts — request bodies of the comparison routes.
+import { EMAIL_PATTERN } from "@repo/domain/utils/email";
 import { z } from "zod";
 
 const address = z
@@ -6,7 +7,7 @@ const address = z
   .trim()
   .toLowerCase()
   .max(320)
-  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Adresse invalide");
+  .regex(EMAIL_PATTERN, "Adresse invalide");
 
 export const toggleComparisonSchema = z.object({
   groupEmail: address,
