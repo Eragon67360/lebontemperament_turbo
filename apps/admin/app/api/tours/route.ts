@@ -2,6 +2,7 @@ import { TOUR_COLUMNS } from "@/lib/columns";
 import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
 import { tourCreateSchema, tourPatchSchema } from "@/utils/concerts/apiSchemas";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
 import {
   REVALIDATE,
   revalidateWebsiteAfterResponse,
@@ -31,7 +32,10 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return databaseErrorResponse(
+      error,
+      "Erreur lors du chargement des tournées",
+    );
   }
 
   const toursWithCount = data?.map((tour) => ({
@@ -134,7 +138,10 @@ export async function PATCH(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return databaseErrorResponse(
+      error,
+      "Erreur lors de la modification de la tournée",
+    );
   }
 
   revalidateWebsiteAfterResponse(REVALIDATE.agenda);

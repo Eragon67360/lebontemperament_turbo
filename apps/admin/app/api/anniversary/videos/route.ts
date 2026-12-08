@@ -1,12 +1,14 @@
-import { cloudinary } from "@/lib/cloudinary";
+import { destroyUploadedAsset } from "@/lib/cloudinaryAssets";
 import { ANNIVERSARY_VIDEO_COLUMNS } from "@/lib/columns";
 import {
   parsePatchBody,
   readJson,
   videoPatchSchema,
 } from "@/utils/anniversary/patchSchemas";
+import { hasAllowedLinkScheme } from "@/utils/apiFields";
 import { checkAuthorization } from "@/utils/auth";
 import { createClient } from "@/utils/supabase/server";
+import { isAnniversaryPublicId } from "@/utils/uploads";
 import { NextResponse } from "next/server";
 
 // GET - Fetch all videos
@@ -61,6 +63,17 @@ export async function POST(request: Request) {
         {
           error: "title, description, thumbnail_url, and category are required",
         },
+        { status: 400 },
+      );
+    }
+    // The link opens from the site and the admin: web addresses only.
+    if (
+      body.video_url != null &&
+      (typeof body.video_url !== "string" ||
+        !hasAllowedLinkScheme(body.video_url))
+    ) {
+      return NextResponse.json(
+        { error: "Champs invalides : video_url" },
         { status: 400 },
       );
     }
@@ -167,21 +180,11 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Delete thumbnail from Cloudinary if thumbnail_url exists
-    if (videoRecord?.thumbnail_url) {
-      try {
-        await cloudinary.uploader.destroy(videoRecord.thumbnail_url, {
-          resource_type: "image",
-        });
-        console.log(
-          "Deleted thumbnail from Cloudinary:",
-          videoRecord.thumbnail_url,
-        );
-      } catch (cloudinaryError) {
-        console.error("Error deleting from Cloudinary:", cloudinaryError);
-        // Continue with database deletion even if Cloudinary fails
-      }
-    }
+    // Its file goes too, when it is one the campaign screens uploaded.
+    await destroyUploadedAsset(videoRecord?.thumbnail_url, {
+      resourceType: "image",
+      isOwn: isAnniversaryPublicId,
+    });
 
     // Delete from database
     const { error } = await supabase

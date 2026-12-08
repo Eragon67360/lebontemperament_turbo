@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { MB } from "./uploads";
 import {
   checkWorkFile,
+  isWorkFileStoragePath,
   STORAGE_REMOVE_BATCH,
   storagePathBatches,
   storageSafeName,
@@ -77,6 +78,36 @@ assert.equal(storageSafeName(""), "fichier");
 assert.ok(storageSafeName(`${"a".repeat(300)}.pdf`).length <= 120);
 assert.ok(storageSafeName(`${"a".repeat(300)}.pdf`).endsWith(".pdf"));
 assert.equal(storageSafeName("Œuvre à l'été.docx"), "Oeuvre_a_l_ete.docx");
+
+// --- The path a new file row may record: its own program and group, one level
+{
+  const PROGRAM = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const GROUP = "6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
+  const OTHER = "00000000-0000-4000-8000-00000000000a";
+  for (const name of [
+    "Partition.pdf",
+    "Répétition n°2 (alto).pdf",
+    "a..b.pdf",
+  ]) {
+    const path = workFileStoragePath(PROGRAM, GROUP, name, 1700000000000);
+    assert.equal(isWorkFileStoragePath(path, PROGRAM, GROUP), true, path);
+  }
+  const ok = `${PROGRAM}/${GROUP}/1700000000000_Partition.pdf`;
+  assert.equal(isWorkFileStoragePath(ok, PROGRAM, OTHER), false);
+  assert.equal(isWorkFileStoragePath(ok, OTHER, GROUP), false);
+  for (const path of [
+    `${PROGRAM}/${OTHER}/1700000000000_Partition.pdf`,
+    `${PROGRAM}/${GROUP}/sub/1700000000000_Partition.pdf`,
+    `${PROGRAM}/${GROUP}/../1700000000000_Partition.pdf`,
+    `${PROGRAM}/${GROUP}/Partition.pdf`,
+    `${PROGRAM}/${GROUP}/`,
+    `/${PROGRAM}/${GROUP}/1700000000000_Partition.pdf`,
+    "1700000000000_Partition.pdf",
+    `other/${PROGRAM}/${GROUP}/1700000000000_Partition.pdf`,
+  ]) {
+    assert.equal(isWorkFileStoragePath(path, PROGRAM, GROUP), false, path);
+  }
+}
 
 // --- Content type
 

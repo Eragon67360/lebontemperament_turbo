@@ -23,6 +23,9 @@ const nextConfig = {
   },
   transpilePackages: ["@repo/domain"],
   images: {
+    // The optimised images a self-hosted server keeps on disk (Next.js
+    // otherwise takes up to half of the free space): 500 MB.
+    maximumDiskCacheSize: 500_000_000,
     // Only the hosts the admin's images come from: Supabase Storage of the
     // production and staging projects, the custom domain that older
     // production rows still point at, and Cloudinary.
@@ -55,6 +58,9 @@ const nextConfig = {
   },
   // Same security headers as the website (apps/website/next.config.js). The
   // admin is never framed by another site, so frame-ancestors is 'self' only.
+  // The CSP also pins <base> to the admin, allows no plugins (<object>,
+  // <embed>; the admin has none) and lets forms submit to the admin only
+  // (every form posts through its own handlers or the login server action).
   async headers() {
     // Production is APP_ENV on the self-hosted servers, else VERCEL_ENV.
     const isProduction =
@@ -66,7 +72,8 @@ const nextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: "frame-ancestors 'self';",
+            value:
+              "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self';",
           },
           {
             key: "X-Frame-Options",
@@ -78,7 +85,7 @@ const nextConfig = {
           },
           {
             key: "Referrer-Policy",
-            value: "origin-when-cross-origin",
+            value: "strict-origin-when-cross-origin",
           },
           {
             key: "Permissions-Policy",

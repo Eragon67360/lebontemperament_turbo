@@ -7,6 +7,7 @@ import {
 } from "@/utils/concerts/apiSchemas";
 import { generateConcertEventDataAfterResponse } from "@/utils/concerts/eventData";
 import { touchesEventDataInputs } from "@/utils/concerts/eventDataSummary";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
 import {
   REVALIDATE,
   revalidateWebsiteAfterResponse,
@@ -47,7 +48,10 @@ export async function GET() {
     .order("date", { ascending: true });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return databaseErrorResponse(
+      error,
+      "Erreur lors du chargement des concerts",
+    );
   }
 
   return NextResponse.json(data);
@@ -152,7 +156,10 @@ export async function PATCH(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return databaseErrorResponse(
+      error,
+      "Erreur lors de la modification du concert",
+    );
   }
 
   revalidateWebsiteAfterResponse(REVALIDATE.agenda);

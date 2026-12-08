@@ -22,6 +22,7 @@ import {
   fieldsPatch,
   idBody,
   isoDate,
+  link,
   requiredText,
   rowPatch,
 } from "../apiFields";
@@ -64,7 +65,7 @@ const eventFields = {
   responsible_email: z.email().nullable(),
   event_type: z.enum(EVENT_TYPES),
   description: z.string().nullable(),
-  link: z.string().nullable(),
+  link: link.nullable(),
   is_public: z.boolean(),
 };
 

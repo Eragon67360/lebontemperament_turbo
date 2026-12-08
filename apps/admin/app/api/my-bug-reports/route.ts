@@ -1,5 +1,6 @@
 import { checkAuthorization } from "@/utils/auth";
 import { loadMessageSummaries, NO_MESSAGES } from "@/utils/bug-reports/inbox";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -34,9 +35,9 @@ export async function GET() {
       .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
 
     if (messagesError) {
-      return NextResponse.json(
-        { error: messagesError.message },
-        { status: 500 },
+      return databaseErrorResponse(
+        messagesError,
+        "Erreur lors du chargement des signalements",
       );
     }
 
@@ -50,9 +51,9 @@ export async function GET() {
       .eq("reported_by", userId);
 
     if (reportsError) {
-      return NextResponse.json(
-        { error: reportsError.message },
-        { status: 500 },
+      return databaseErrorResponse(
+        reportsError,
+        "Erreur lors du chargement des signalements",
       );
     }
 
@@ -76,7 +77,10 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (reportsError) {
-    return NextResponse.json({ error: reportsError.message }, { status: 500 });
+    return databaseErrorResponse(
+      reportsError,
+      "Erreur lors du chargement des signalements",
+    );
   }
 
   // The messages of every report in one query: count, last one, unread.
@@ -86,9 +90,9 @@ export async function GET() {
     bugReports.map((report) => report.id),
   );
   if (!messages.ok) {
-    return NextResponse.json(
-      { error: messages.error.message },
-      { status: 500 },
+    return databaseErrorResponse(
+      messages.error,
+      "Erreur lors du chargement des signalements",
     );
   }
 

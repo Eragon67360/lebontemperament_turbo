@@ -1,20 +1,14 @@
 // app/api/invite-users/route.ts
+import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
 import { inviteRedirectUrl, sendInvitations } from "@/utils/invitations";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { inviteUsersSchema } from "@/utils/users/apiSchemas";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-// Input validation schema
-const invitationSchema = z.object({
-  emails: z.array(
-    z.object({
-      email: z.string().email("Format d'email invalide"),
-      displayName: z.string().min(1, "Le nom complet est requis"),
-    }),
-  ),
-  invitedBy: z.string().email(),
-  redirectTo: z.string().url().optional(),
-});
+
+// Invitations go out in throttled batches (10 per second, at most
+// MAX_INVITATIONS per request): well within this limit.
+export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,39 +17,24 @@ export async function POST(request: NextRequest) {
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
-    const user = auth.user;
 
-    const body = await request.json();
-    const redirectTo = inviteRedirectUrl();
-
-    const validationResult = invitationSchema.safeParse({
-      emails: body.emails.map(
-        (entry: { email: string; displayName: string }) => ({
-          email: entry.email,
-          displayName: entry.displayName,
-        }),
-      ),
-      invitedBy: user.email || "admin@lebontemperament.com",
-      redirectTo,
-    });
-
-    if (!validationResult.success) {
+    // `{ emails: [{ email, displayName }] }` and nothing else; the sender
+    // and the link's landing page are the server's.
+    const parsed = parsePatchBody(inviteUsersSchema, await readJson(request));
+    if (!parsed.ok) {
       return NextResponse.json(
-        {
-          error: "Validation échouée",
-          details: validationResult.error.issues,
-        },
-        { status: 400 },
+        { error: parsed.error },
+        { status: parsed.status },
       );
     }
 
     // Same sender as the roster sync: batches of 10, a pause between them.
     const allResults = await sendInvitations(
       createAdminClient(),
-      validationResult.data.emails,
+      parsed.data.emails,
       {
-        invitedBy: validationResult.data.invitedBy,
-        redirectTo: validationResult.data.redirectTo ?? redirectTo,
+        invitedBy: auth.user.email || "admin@lebontemperament.com",
+        redirectTo: inviteRedirectUrl(),
       },
     );
 

@@ -15,6 +15,7 @@ import {
 } from "@/utils/users/apiSchemas";
 import { inviteStatusOf, listAuthSummaries } from "@/utils/users/authUsers";
 import { createMemberAccount } from "@/utils/users/memberProfile";
+import { matchesUserSearch } from "@/utils/users/search";
 import { normalizeName } from "@repo/domain/roster/normalize";
 import { NextResponse } from "next/server";
 
@@ -35,22 +36,16 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
 
-    let query = supabaseAdmin
+    // Newest first. `search` is matched in code below, never put into the
+    // query's filter.
+    const query = supabaseAdmin
       .from("profiles")
       .select(
         "id, email, display_name, role, created_at, address, home_phone, mobile_phone, voice, profile_picture_url",
-      );
+      )
+      .order("created_at", { ascending: false });
 
-    if (search) {
-      query = query.or(
-        `email.ilike.%${search}%,display_name.ilike.%${search}%`,
-      );
-    }
-
-    // Always sort by created_at desc by default
-    query = query.order("created_at", { ascending: false });
-
-    const [{ data: profiles, error: profilesError }, authUsersResult] =
+    const [{ data: allProfiles, error: profilesError }, authUsersResult] =
       await Promise.all([
         query,
         listAuthSummaries(supabaseAdmin).catch((error) => {
@@ -60,6 +55,9 @@ export async function GET(request: Request) {
       ]);
 
     if (profilesError) throw profilesError;
+    const profiles = allProfiles?.filter((profile) =>
+      matchesUserSearch(profile, search),
+    );
 
     const authById = new Map(authUsersResult.map((au) => [au.id, au]));
 
