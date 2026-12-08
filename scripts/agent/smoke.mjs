@@ -1,4 +1,4 @@
-// Read-only smoke test of the website and the admin (24 checks). No writes.
+// Read-only smoke test of the website and the admin (25 checks). No writes.
 //
 //   node scripts/agent/smoke.mjs                       # staging (dev.* / admin-dev.*)
 //   node scripts/agent/smoke.mjs https://www.lebontemperament.com https://admin.lebontemperament.com
@@ -89,6 +89,14 @@ const check = async (label, url, expect, extra = {}) => {
     notes.push(`absent(${extra.notContains})=${v}`);
     ok &&= v;
   }
+  if (extra.locationExcludes) {
+    const target = r.headers.get("location") ?? "";
+    for (const part of extra.locationExcludes) {
+      const v = !target.includes(part);
+      notes.push(`location-absent(${part})=${v}`);
+      ok &&= v;
+    }
+  }
   if (extra.bodyIs !== undefined) {
     notes.push(body.trim());
     ok &&= body.trim() === extra.bodyIs;
@@ -129,6 +137,14 @@ await check("website robots has /track", `${base}/robots.txt`, [200], {
 });
 await check("website feed", `${base}/feed.xml`, [200]);
 await check("website removed /api/members", `${base}/api/members`, [404]);
+// Google sign-in ends here: a redirect to the site's own host, never the
+// server's bind address.
+await check(
+  "website auth/callback → own host",
+  `${base}/auth/callback`,
+  [302, 303, 307, 308],
+  { locationExcludes: ["0.0.0.0", "localhost"] },
+);
 await check(
   "website drive API w/o session",
   `${base}/api/drive/files?folderID=0000000000aaaa`,
