@@ -9,6 +9,7 @@
 // Types follow packages/domain/src/database.types.ts: a column is nullable
 // here only when it is nullable there and the UI sends `null` for it.
 import { z } from "zod";
+import { link } from "../apiFields";
 
 const id = z.guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -22,7 +23,7 @@ const concertFields = {
   context: required,
   name: z.string().nullable(),
   additional_informations: z.string().nullable(),
-  related_link: z.string().nullable(),
+  related_link: link.nullable(),
   tour_id: id.nullable(),
   affiche: z.string().nullable(),
 };

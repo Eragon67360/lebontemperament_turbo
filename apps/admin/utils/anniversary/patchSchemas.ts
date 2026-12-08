@@ -13,6 +13,7 @@
 // only when it is nullable there and the UI sends `null` for it.
 import { ARCHIVE_TYPES } from "@/types/anniversary";
 import { z } from "zod";
+import { link } from "../apiFields";
 
 const id = z.guid();
 const text = z.string();
@@ -90,7 +91,7 @@ export const videoPatchSchema = rowPatch({
   title: text.optional(),
   description: text.optional(),
   thumbnail_url: text.optional(),
-  video_url: text.nullable().optional(),
+  video_url: link.nullable().optional(),
   year: year.nullable().optional(),
   category: text.optional(),
   display_order: order.optional(),

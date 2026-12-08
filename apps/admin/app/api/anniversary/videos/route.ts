@@ -5,6 +5,7 @@ import {
   readJson,
   videoPatchSchema,
 } from "@/utils/anniversary/patchSchemas";
+import { hasAllowedLinkScheme } from "@/utils/apiFields";
 import { checkAuthorization } from "@/utils/auth";
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
@@ -61,6 +62,17 @@ export async function POST(request: Request) {
         {
           error: "title, description, thumbnail_url, and category are required",
         },
+        { status: 400 },
+      );
+    }
+    // The link opens from the site and the admin: web addresses only.
+    if (
+      body.video_url != null &&
+      (typeof body.video_url !== "string" ||
+        !hasAllowedLinkScheme(body.video_url))
+    ) {
+      return NextResponse.json(
+        { error: "Champs invalides : video_url" },
         { status: 400 },
       );
     }
