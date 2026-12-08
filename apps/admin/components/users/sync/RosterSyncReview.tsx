@@ -209,6 +209,9 @@ export function RosterSyncReview() {
     <PageShell
       theme="admin"
       className="px-2 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8"
+      // The steps, the notices, the groups and the result are siblings: space
+      // them like the rest of the page, or their borders touch.
+      contentClassName="space-y-6"
       title="Synchronisation de la liste des membres"
       description="Compare le tableau des membres avec les comptes du site. Rien n'est modifié tant que vous n'appliquez pas votre sélection."
       headerAction={

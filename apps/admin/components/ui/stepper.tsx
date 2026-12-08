@@ -70,7 +70,8 @@ export const Stepper = React.forwardRef<HTMLOListElement, StepperProps>(
                 index + 1
               )}
             </span>
-            <div className="min-w-0">
+            {/* pt-1 centres the 20 px label line on the 28 px number. */}
+            <div className="min-w-0 pt-1">
               <p className="text-[15px] leading-5 font-medium text-foreground">
                 <span className="sr-only">
                   {state === "done"
