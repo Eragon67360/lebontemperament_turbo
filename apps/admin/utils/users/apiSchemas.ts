@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { USER_ROLES } from "../access";
 import { id } from "../apiFields";
+import { invitationEntrySchema, MAX_INVITATIONS } from "../formSchemas";
 
 const role = z.enum(USER_ROLES);
 
@@ -29,4 +30,15 @@ export const userRolePatchSchema = z.object({ userId: id, role }).strict();
  */
 export const userEmailPatchSchema = z
   .object({ userId: id, email: z.string() })
+  .strict();
+
+/**
+ * POST /api/invite-users: the rows of « Inviter des membres »
+ * (components/users/InviteUsersDialog.tsx), at most MAX_INVITATIONS. Who
+ * invites and where the link lands are decided by the route.
+ */
+export const inviteUsersSchema = z
+  .object({
+    emails: z.array(invitationEntrySchema).max(MAX_INVITATIONS),
+  })
   .strict();

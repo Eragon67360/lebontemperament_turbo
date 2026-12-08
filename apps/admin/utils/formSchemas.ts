@@ -197,6 +197,13 @@ export const changeEmailFormSchema = z.object({
 });
 export type ChangeEmailFormValues = z.output<typeof changeEmailFormSchema>;
 
+/**
+ * The most invitations one request sends: the dialog's limit, and the
+ * server's (POST /api/invite-users). At 10 per second they fit well within
+ * the route's time limit.
+ */
+export const MAX_INVITATIONS = 200;
+
 /** One row of the invitation list (InviteUsersDialog). */
 export const invitationEntrySchema = z.object({
   email: z.email("Format d'email invalide"),

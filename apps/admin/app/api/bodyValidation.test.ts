@@ -4,6 +4,7 @@
 // order of the refusals: the caller first (anonymous 401, member 403, the
 // superadmin-only e-mail change), then the body, both before any database
 // client exists; and that a write carries the parsed body, never the raw one.
+import type { NextRequest } from "next/server";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
@@ -99,6 +100,7 @@ const file = await import("./files/[id]/route");
 const folders = await import("./folders/route");
 const folder = await import("./folders/[id]/route");
 const photos = await import("./anniversary/photos/route");
+const inviteUsers = await import("./invite-users/route");
 
 const ADMIN = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const ID = "6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
@@ -177,6 +179,7 @@ const HANDLERS: [string, string, Handler, string?][] = [
   ["PATCH", "/api/files/[id]", (r) => file.PATCH(r, params(ID))],
   ["POST", "/api/folders", folders.POST],
   ["PATCH", "/api/folders/[id]", (r) => folder.PATCH(r, params(ID))],
+  ["POST", "/api/invite-users", (r) => inviteUsers.POST(r as NextRequest)],
 ];
 
 for (const [method, path, handler, query] of HANDLERS) {
@@ -549,6 +552,26 @@ for (const [method, path, handler, query] of HANDLERS) {
     ),
     { status: 400, body: { error: "Valeurs refusées par la base de données" } },
   );
+}
+
+// --- Invitations: a list, at most MAX_INVITATIONS, within the time limit ---
+{
+  assert.equal(inviteUsers.maxDuration, 300);
+  reset(admin);
+  assert.deepEqual(
+    await answer(
+      await inviteUsers.POST(
+        request("POST", { invitations: [] }) as NextRequest,
+      ),
+    ),
+    { status: 400, body: { error: "Champs non modifiables : invitations" } },
+  );
+  reset(admin);
+  assert.deepEqual(
+    await answer(await inviteUsers.POST(request("POST", {}) as NextRequest)),
+    { status: 400, body: { error: "Champs invalides : emails" } },
+  );
+  assert.equal(state.clients, 0);
 }
 
 // --- Concert stories (« Histoires de concerts ») ---
