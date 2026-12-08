@@ -102,6 +102,10 @@ The login screen offers « Continuer avec Google » (Android and iOS) and « Con
 - **Google** uses the same Supabase Google provider as the website, opened in the system's sign-in sheet (`flutter_web_auth_2`: ASWebAuthenticationSession on iOS, Custom Tabs on Android). Supabase sends the browser back to `com.lebontemperament.app://login-callback`, which must be listed in Supabase › Authentication › URL Configuration › Redirect URLs; Android catches it with the `CallbackActivity` in `AndroidManifest.xml`.
 - **Apple** is native (`sign_in_with_apple`): the ID token goes to the Supabase Apple provider, whose Client IDs list the bundle ID `com.lebontemperament.app`. It needs the Sign in with Apple capability on the App ID and the `com.apple.developer.applesignin` entitlement (`ios/Runner/Runner.entitlements`). Android has no Apple button: it would need a web flow with a secret key to renew every six months.
 
+### Where the session is kept
+
+The Supabase session and the delivery passes are stored with `flutter_secure_storage` (the Keychain on iOS, readable after the first unlock and kept on this device only; a file encrypted with an Android Keystore key on Android), through `lib/core/storage/`. Apps up to 3.0.0 kept them in the preferences: at the first start after the update the value is copied, read back, and only then removed from the preferences, so members stay signed in. On a phone whose protected store fails, the app keeps using the preferences as before and tries the copy again later. Because the Keychain item never leaves the phone, a member who restores a backup onto a new iPhone signs in again there.
+
 ### Offline states
 
 The rehearsals, concerts and events lists are cached as JSON in shared preferences (`lib/data/services/storage_service.dart`; Hive until #362). When the server cannot be reached they show the cached rows under a "Données hors ligne" banner; with nothing cached they show an error with a retry (worded "Vous êtes hors ligne" when `connectivity_plus` reports no network), and a fresh empty list shows the empty state. The lists reload by themselves when the network comes back.
@@ -121,5 +125,5 @@ The app follows a clean architecture pattern with:
 - **Navigation**: Go Router
 - **Database**: Supabase Flutter
 - **Notifications**: Flutter Local Notifications
-- **Storage**: shared_preferences (settings and the offline cache)
+- **Storage**: shared_preferences (settings and the offline cache); flutter_secure_storage (the session and the delivery passes)
 - **Code Generation**: Freezed, JSON Serializable

@@ -38,6 +38,9 @@ dependencies:
 
   # Local Storage: settings and the offline cache (JSON).
   shared_preferences: ^2.5.4
+  # The session and the delivery passes: Keychain on iOS, a file encrypted
+  # with an Android Keystore key on Android.
+  flutter_secure_storage: ^11.2.0
 
   # Utilities
   logger: ^2.8.0
