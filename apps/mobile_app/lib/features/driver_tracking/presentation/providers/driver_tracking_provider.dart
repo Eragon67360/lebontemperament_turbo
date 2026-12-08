@@ -11,6 +11,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../data/models/delivery.dart';
 import '../../../../data/models/delivery_recipient.dart';
 import '../../../../data/services/delivery_service.dart';
+import '../../../auth/data/services/auth_service.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/current_round.dart';
 import '../../data/delivery_invitations.dart';
 import '../widgets/invitation_widgets.dart' show utcToParisWallClock;
@@ -127,7 +129,18 @@ final currentRoundLineProvider = FutureProvider.autoDispose<String?>((
 final driverTrackingProvider =
     StateNotifierProvider<DriverTrackingNotifier, DriverTrackingState>((ref) {
       final service = ref.watch(deliveryServiceProvider);
-      return DriverTrackingNotifier(service);
+      final notifier = DriverTrackingNotifier(service);
+      // « Se déconnecter »: the round's sharing ends while the session can
+      // still say so to the server.
+      ref.onDispose(AuthService.addBeforeSignOut(notifier.stopBeforeSignOut));
+      // A session the server ended: nothing can be written any more, and
+      // the phone must not keep reading its position.
+      ref.listen(authStateProvider, (_, next) {
+        if (next.value?.event == AuthChangeEvent.signedOut) {
+          notifier.stopSharingPosition();
+        }
+      });
+      return notifier;
     });
 
 /// The coordinates of a postal address, or null when none is found.
@@ -167,7 +180,9 @@ class DriverTrackingNotifier extends StateNotifier<DriverTrackingState> {
   /// Stops created from orders (« Ajouter à la tournée ») have an address but
   /// no coordinates: looks them up once each and saves them, quietly. A
   /// failure leaves the stop as it is. Returns once every lookup is done.
-  Future<void> geocodeMissingPositions(List<DeliveryRecipient> recipients) async {
+  Future<void> geocodeMissingPositions(
+    List<DeliveryRecipient> recipients,
+  ) async {
     var changed = false;
     for (final r in recipients) {
       final address = r.address?.trim() ?? '';
@@ -587,6 +602,12 @@ class DriverTrackingNotifier extends StateNotifier<DriverTrackingState> {
       final updated = await _service.markRecipientDelivered(recipientId);
       if (updated != null) {
         await loadRecipients();
+        // The last stop is done: the round is over, and the driver's way
+        // home is not part of it.
+        if (isRoundFinished(state.recipients) &&
+            (state.isTracking || state.isTrackingInterrupted)) {
+          await stopTracking();
+        }
         final refreshedDelivery = await _service.getDelivery(delivery.id);
         state = state.copyWith(
           delivery: refreshedDelivery ?? delivery,
@@ -806,12 +827,43 @@ class DriverTrackingNotifier extends StateNotifier<DriverTrackingState> {
     _logger.i('DriverTrackingNotifier: tracking started for $deliveryId');
   }
 
-  /// Stop tracking: cancel stream and timer, update DB.
-  Future<void> stopTracking() async {
-    await _positionSubscription?.cancel();
+  /// Stops reading the position on this phone (stream, timer, Android
+  /// foreground service) without writing anything.
+  Future<void> _stopPositionUpdates() async {
+    final subscription = _positionSubscription;
     _positionSubscription = null;
     _backupTimer?.cancel();
     _backupTimer = null;
+    await subscription?.cancel();
+  }
+
+  /// The session is gone: stop reading the position. The round stays as it
+  /// is in the database; the driver resumes or stops it after signing in.
+  Future<void> stopSharingPosition() async {
+    if (_positionSubscription == null && _backupTimer == null) return;
+    await _stopPositionUpdates();
+    if (!mounted) return;
+    _roundVersion++;
+    state = state.copyWith(isTracking: false);
+    _logger.i('DriverTrackingNotifier: position updates stopped (signed out)');
+  }
+
+  /// Before an explicit sign-out: same as « Arrêter le suivi » when this
+  /// phone is sharing its position.
+  Future<void> stopBeforeSignOut() async {
+    if (_positionSubscription == null && _backupTimer == null) return;
+    await stopTracking();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_stopPositionUpdates());
+    super.dispose();
+  }
+
+  /// Stop tracking: cancel stream and timer, update DB.
+  Future<void> stopTracking() async {
+    await _stopPositionUpdates();
 
     final delivery = state.delivery;
     if (delivery != null) {

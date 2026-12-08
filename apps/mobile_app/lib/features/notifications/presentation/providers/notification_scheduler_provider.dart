@@ -7,6 +7,7 @@ import '../../../../data/models/concert.dart';
 import '../../../../data/models/rehearsal.dart';
 import '../../../../data/providers/data_providers.dart';
 import '../../../../data/providers/my_groups_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import 'notification_settings_provider.dart';
 
 /// Runs an action at most once per [window], trailing: a call inside the
@@ -61,6 +62,15 @@ class NotificationSchedulerNotifier extends StateNotifier<void> {
   Future<void> _scheduleNow() async {
     try {
       final notificationService = ref.read(notificationServiceProvider);
+
+      // Reminders are for members: nothing is scheduled without a session
+      // (the lists may still be in memory after a sign-out), and what an
+      // earlier session scheduled is removed.
+      if (!ref.read(remindersAllowedProvider)) {
+        await notificationService.cancelPendingNotifications();
+        return;
+      }
+
       final settings = ref.read(notificationSettingsProvider);
 
       // Get concerts and rehearsals
@@ -97,6 +107,11 @@ class NotificationSchedulerNotifier extends StateNotifier<void> {
     super.dispose();
   }
 }
+
+/// Whether reminders may be scheduled: only while a member is signed in.
+final remindersAllowedProvider = Provider<bool>(
+  (ref) => ref.watch(currentUserProvider) != null,
+);
 
 final notificationSchedulerProvider =
     StateNotifierProvider<NotificationSchedulerNotifier, void>(

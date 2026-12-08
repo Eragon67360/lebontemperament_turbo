@@ -35,6 +35,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Get version
         id: version
@@ -180,8 +182,9 @@ jobs:
 
       # --- STEP 4: Rename and hand over to the release job ---
       - name: Rename Artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           mkdir -p release-artifacts
           mv apps/mobile_app/build/app/outputs/bundle/release/app-release.aab "release-artifacts/BT-App-v${VERSION}.aab"
           mv apps/mobile_app/build/app/outputs/flutter-apk/app-release.apk "release-artifacts/BT-App-v${VERSION}.apk"

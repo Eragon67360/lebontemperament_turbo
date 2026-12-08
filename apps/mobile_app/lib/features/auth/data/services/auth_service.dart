@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:logger/logger.dart';
@@ -271,8 +272,31 @@ class AuthService {
     } catch (_) {}
   }
 
+  static final List<Future<void> Function()> _beforeSignOut = [];
+
+  /// Registers work to do just before an explicit sign-out, while the
+  /// session can still call the server. Returns the function that removes it.
+  static void Function() addBeforeSignOut(Future<void> Function() hook) {
+    _beforeSignOut.add(hook);
+    return () => _beforeSignOut.remove(hook);
+  }
+
+  /// Runs the registered hooks; one that fails or hangs never blocks the
+  /// sign-out.
+  @visibleForTesting
+  static Future<void> runBeforeSignOut() async {
+    for (final hook in [..._beforeSignOut]) {
+      try {
+        await hook().timeout(const Duration(seconds: 5));
+      } catch (e) {
+        _authLogger.w('AuthService before sign-out: ${e.runtimeType}');
+      }
+    }
+  }
+
   // Sign out
   Future<void> signOut() async {
+    await runBeforeSignOut();
     // While the session still exists: the server only lets a member remove
     // their own phone from the alerts list (#364).
     final getIt = DependencyInjection.getIt;

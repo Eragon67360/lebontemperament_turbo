@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lebontemperament/core/theme/app_fonts.dart';
+import 'package:lebontemperament/core/utils/safe_url.dart';
+import 'package:logger/logger.dart';
 import 'package:pdfx/pdfx.dart';
 
 /// Writes a PDF to [savePath]; see [PdfViewerSheet.load].
@@ -92,13 +94,15 @@ class _PdfViewerSheetState extends State<PdfViewerSheet> {
       if (widget.load != null) {
         await widget.load!(path, _onProgress, _cancelToken);
       } else {
+        final uri = safeDownloadUri(widget.url);
+        if (uri == null) throw const _NotADocumentLink();
         await Dio(
           BaseOptions(
             connectTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 30),
           ),
         ).download(
-          widget.url,
+          uri.toString(),
           path,
           cancelToken: _cancelToken,
           onReceiveProgress: _onProgress,
@@ -121,7 +125,8 @@ class _PdfViewerSheetState extends State<PdfViewerSheet> {
       });
     } catch (e, st) {
       if (_cancelToken.isCancelled) return;
-      debugPrint('PDF load error: $e\n$st');
+      // The error's text can hold the document's address: log its kind only.
+      Logger().w('PDF load error: ${e.runtimeType}', stackTrace: st);
       if (!mounted) return;
       setState(() {
         _error = _messageFor(e);
@@ -137,6 +142,9 @@ class _PdfViewerSheetState extends State<PdfViewerSheet> {
       return e.response == null
           ? 'Connexion impossible. Vérifiez votre réseau.'
           : 'Le document n\'a pas pu être chargé (erreur ${e.response!.statusCode}).';
+    }
+    if (e is _NotADocumentLink) {
+      return 'Le document n\'a pas pu être chargé.';
     }
     if (e is PlatformException || e is FormatException) {
       return 'Ce fichier n\'est pas un PDF lisible.';
@@ -310,4 +318,9 @@ class _PdfViewerSheetState extends State<PdfViewerSheet> {
       ),
     );
   }
+}
+
+/// The address given to the sheet is not one the app downloads.
+class _NotADocumentLink implements Exception {
+  const _NotADocumentLink();
 }

@@ -50,6 +50,12 @@
 -dontwarn javax.annotation.**
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 
+# flutter_secure_storage encrypts with Tink, which names compile-time
+# annotations and an optional HTTP client that are not in the app.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.api.client.**
+-dontwarn org.joda.time.**
+
 # ----------------------------------------------------------
 # SPECIFIC PLUGIN RULES
 # ----------------------------------------------------------

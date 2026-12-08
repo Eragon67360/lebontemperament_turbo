@@ -5,8 +5,9 @@ plugins {
     // START: FlutterFire Configuration
     id("com.google.gms.google-services")
     // END: FlutterFire Configuration
-    id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // No Kotlin plugin here: with AGP 9 the Flutter Gradle plugin applies the
+    // one declared in settings.gradle.kts (see gradle.properties).
+    // The Flutter Gradle Plugin must be applied after the Android Gradle plugin.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -21,7 +22,10 @@ val hasValidReleaseSigning = keystorePropertiesFile.exists() &&
 
 android {
     namespace = "com.lebontemperament.app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 (androidx.core 1.19) must be compiled
+    // against API 37; Flutter 3.47's default is 36. Only the compile SDK
+    // moves: targetSdk stays on Flutter's value, so nothing changes at runtime.
+    compileSdk = 37
     ndkVersion = "27.0.12077973"
 
     compileOptions {

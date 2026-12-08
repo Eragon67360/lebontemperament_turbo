@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../../../../data/models/concert.dart';
 import '../../../../data/providers/data_providers.dart';
 import '../../../../core/utils/text_scale.dart';
+import '../../../../core/utils/safe_url.dart';
 import '../../../public/presentation/widgets/public_widgets.dart';
 
 class ConcertDetailScreen extends ConsumerStatefulWidget {
@@ -428,7 +429,7 @@ class _ConcertActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final link = concert.relatedLink?.trim() ?? '';
     final directions = concertDirectionsUri(concert);
-    final hasLink = Uri.tryParse(link)?.hasScheme ?? false;
+    final hasLink = safeUri(link) != null;
     if (!hasLink && directions == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 16),
