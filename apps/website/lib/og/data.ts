@@ -40,24 +40,36 @@ export async function fetchNextConcert(): Promise<NextConcert | null> {
   }
 }
 
-/** A concert story's card data; `null` for an unknown slug. */
-export async function fetchStory(slug: string): Promise<ConcertStory | null> {
+/**
+ * A concert story's card data: `found`, `missing` (no story has this slug)
+ * or `unavailable` (the read failed: the caller shows the brand card).
+ */
+export type StoryLookup =
+  | { status: "found"; story: ConcertStory }
+  | { status: "missing" }
+  | { status: "unavailable" };
+
+export async function fetchStory(slug: string): Promise<StoryLookup> {
   try {
-    const { data } = await createPublicClient()
+    const { data, error } = await createPublicClient()
       .from("projects")
       .select("name, sub_name, date, banniere")
       .eq("slug", slug)
       .maybeSingle();
-    if (!data) return null;
+    if (error) throw error;
+    if (!data) return { status: "missing" };
     return {
-      title: clampText(data.name, 40),
-      subtitle: data.sub_name ? clampText(data.sub_name, 60) : null,
-      year: storyYear(data.date),
-      banner: data.banniere ? await fetchBanner(data.banniere) : null,
+      status: "found",
+      story: {
+        title: clampText(data.name, 40),
+        subtitle: data.sub_name ? clampText(data.sub_name, 60) : null,
+        year: storyYear(data.date),
+        banner: data.banniere ? await fetchBanner(data.banniere) : null,
+      },
     };
   } catch (error) {
     console.error("Open Graph: story unavailable", error);
-    return null;
+    return { status: "unavailable" };
   }
 }
 

@@ -132,6 +132,10 @@ const nextConfig = {
     ],
     formats: ["image/webp", "image/avif"],
     minimumCacheTTL: 60,
+    // At most 500 MB of optimized images on disk, the least recently used
+    // deleted first. Without it Next takes half the free disk measured at
+    // start, and the self-hosted server shares one disk between the apps.
+    maximumDiskCacheSize: 500_000_000,
     qualities: [25, 50, 75, 90, 100],
   },
   async headers() {
