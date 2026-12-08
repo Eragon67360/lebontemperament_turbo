@@ -1,4 +1,6 @@
 import { errorCodes } from "@/lib/errorCodes";
+import { FORM_MAX_LENGTH } from "@/lib/formLengths";
+import { isMemberRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/formRateLimit";
 import { createMailer } from "@/lib/mail";
 import { readProfileName } from "@/lib/memberName";
 import { getContactEmail } from "@/lib/siteSettings";
@@ -75,6 +77,27 @@ export async function POST(request: NextRequest) {
           message: "Le message doit contenir au moins 10 caractères",
         },
         { status: 400 },
+      );
+    }
+
+    if (
+      subject.length > FORM_MAX_LENGTH.subject ||
+      message.length > FORM_MAX_LENGTH.message
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Le message est trop long (${FORM_MAX_LENGTH.message} caractères au plus)`,
+        },
+        { status: 400 },
+      );
+    }
+
+    // Per member account, before anything is sent (lib/formRateLimit.ts).
+    if (await isMemberRateLimited("contact-mobile", user.id)) {
+      return NextResponse.json(
+        { success: false, message: RATE_LIMITED_MESSAGE },
+        { status: 429 },
       );
     }
 

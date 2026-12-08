@@ -1,8 +1,9 @@
 // Run with: npx tsx lib/publicForms.test.ts
 //
-// The public forms that send e-mail (audit SEC-010): past the per-IP or the
-// per-recipient limit they answer 429 and store and send nothing; when the
-// limit can't be checked, they still work; the e-mail to the address the
+// The public forms that send e-mail (audit SEC-010): past the per-IP, the
+// per-recipient or the daily limit they answer 429 and store and send
+// nothing; a field longer than FORM_MAX_LENGTH is a 400, before anything is
+// counted; when the limit can't be checked, they still work; the e-mail to the address the
 // visitor typed repeats nothing they typed. The real routes run against the
 // fakes of testing/routeFakes.ts: no e-mail, no database. Fake values only.
 import assert from "node:assert/strict";
@@ -23,7 +24,12 @@ delete process.env.GOOGLE_APPS_SCRIPT_URL;
 const contact = await import("../app/api/contact/route");
 const subscribe = await import("../app/api/subscribe/route");
 const memory = await import("../app/api/anniversary/submit-memory/route");
-const { RATE_LIMITED_MESSAGE } = await import("./formRateLimit");
+const { hashKey, RATE_LIMITED_MESSAGE } = await import("./formRateLimit");
+
+/** The form's daily total (everyone together) as if already reached. */
+function dailyTotalReached(form: "contact" | "subscribe" | "memory") {
+  limiter.counted.set(`${form}:all|${hashKey("all")}`, 150);
+}
 
 const warnings: string[] = [];
 console.warn = (...args: unknown[]) => {
@@ -151,6 +157,51 @@ async function contactTests() {
   assert.equal((await sendContact("not-an-address")).status, 400);
   assert.equal(limiter.calls.length, 0);
   assert.equal(sentMail.length, 0);
+
+  // Too long: 400, nothing counted or sent. At the limit, it goes.
+  resetFakes();
+  for (const field of [
+    { firstName: "p".repeat(101) },
+    { lastName: "n".repeat(101) },
+    { subject: "s".repeat(201) },
+    { message: "m".repeat(5001) },
+    { email: `${"e".repeat(320)}@example.com` },
+  ]) {
+    const refused = await contact.POST(
+      post("/api/contact", {
+        ...contactBody("visiteur@example.com"),
+        ...field,
+      }),
+    );
+    assert.equal(refused.status, 400, Object.keys(field)[0]);
+    assert.equal((await refused.json()).success, false);
+  }
+  assert.equal(limiter.calls.length, 0);
+  assert.equal(sentMail.length, 0);
+  assert.equal(
+    (
+      await contact.POST(
+        post("/api/contact", {
+          ...contactBody("visiteur@example.com"),
+          firstName: "p".repeat(100),
+          subject: "s".repeat(200),
+          message: "m".repeat(5000),
+        }),
+      )
+    ).status,
+    200,
+  );
+
+  // The day's total reached: refused for a new visitor too, nothing sent.
+  resetFakes();
+  dailyTotalReached("contact");
+  const closed = await sendContact("nouveau@example.com", "192.0.2.44");
+  assert.equal(closed.status, 429);
+  assert.deepEqual(await closed.json(), {
+    success: false,
+    message: RATE_LIMITED_MESSAGE,
+  });
+  assert.equal(sentMail.length, 0);
 }
 
 // ----------------------------------------------------------- /api/subscribe
@@ -193,6 +244,12 @@ async function subscribeTests() {
   }
   assert.deepEqual(statuses, [200, 200, 200, 429]);
   assert.equal(afterTasks.length, 3);
+
+  // The day's total reached: refused, nothing queued.
+  resetFakes();
+  dailyTotalReached("subscribe");
+  assert.equal((await sendSubscribe("nouveau@example.com")).status, 429);
+  assert.equal(afterTasks.length, 0);
 
   // The limit can't be checked: the sign-up still goes.
   for (const mode of FAILING) {
@@ -272,6 +329,32 @@ async function memoryTests() {
   assert.deepEqual(statuses, [200, 200, 200, 429]);
   assert.equal(inserted.length, 3);
   assert.equal(sentMail.length, 6);
+
+  // Too long: 400, nothing counted, stored or sent.
+  resetFakes();
+  for (const field of [
+    { name: "n".repeat(101) },
+    { message: "m".repeat(3001) },
+    { email: `${"e".repeat(320)}@example.com` },
+  ]) {
+    const refused = await memory.POST(
+      post("/api/anniversary/submit-memory", {
+        ...memoryBody("ancien@example.com"),
+        ...field,
+      }),
+    );
+    assert.equal(refused.status, 400, Object.keys(field)[0]);
+  }
+  assert.equal(limiter.calls.length, 0);
+  assert.equal(inserted.length, 0);
+  assert.equal(sentMail.length, 0);
+
+  // The day's total reached: refused, nothing stored or sent.
+  resetFakes();
+  dailyTotalReached("memory");
+  assert.equal((await sendMemory("nouveau@example.com")).status, 429);
+  assert.equal(inserted.length, 0);
+  assert.equal(sentMail.length, 0);
 
   // The limit can't be checked: the memory is still saved and acknowledged.
   for (const mode of FAILING) {

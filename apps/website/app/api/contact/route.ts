@@ -1,4 +1,5 @@
 import { errorCodes } from "@/lib/errorCodes";
+import { FORM_MAX_LENGTH, isTooLong } from "@/lib/formLengths";
 import { isFormRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/formRateLimit";
 import { createMailer } from "@/lib/mail";
 import { getContactEmail } from "@/lib/siteSettings";
@@ -23,7 +24,25 @@ const INVALID = {
   message: "Une adresse email valide et un message sont requis",
 };
 
+const TOO_LONG = {
+  success: false,
+  message: "Un des champs est trop long",
+};
+
 const RATE_LIMITED = { success: false, message: RATE_LIMITED_MESSAGE };
+
+/** Whether a field of the form is longer than it may be (FORM_MAX_LENGTH). */
+function hasTooLongField(
+  body: Partial<Record<keyof ContactFormProps, unknown>>,
+) {
+  return (
+    isTooLong(body.firstName, FORM_MAX_LENGTH.name) ||
+    isTooLong(body.lastName, FORM_MAX_LENGTH.name) ||
+    isTooLong(body.email, FORM_MAX_LENGTH.email) ||
+    isTooLong(body.subject, FORM_MAX_LENGTH.subject) ||
+    isTooLong(body.message, FORM_MAX_LENGTH.message)
+  );
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -39,6 +58,11 @@ export async function POST(request: NextRequest) {
     if (verdict !== "human") {
       console.warn(`[api/contact] Submission ignored (${verdict})`);
       return NextResponse.json(SENT);
+    }
+
+    // Lengths first: nothing longer is tested, counted or sent.
+    if (hasTooLongField(body)) {
+      return NextResponse.json(TOO_LONG, { status: 400 });
     }
 
     const { firstName, lastName, email, subject, message } =

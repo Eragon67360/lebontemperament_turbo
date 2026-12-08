@@ -3,6 +3,7 @@ import {
   pendingMemoryRow,
 } from "@/lib/anniversaryMemories";
 import { errorCodes } from "@/lib/errorCodes";
+import { FORM_MAX_LENGTH, isTooLong } from "@/lib/formLengths";
 import { isFormRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/formRateLimit";
 import { createMailer } from "@/lib/mail";
 import { getContactEmail } from "@/lib/siteSettings";
@@ -234,6 +235,19 @@ export async function POST(request: Request) {
         message: "Memory submitted successfully",
         id: crypto.randomUUID(),
       });
+    }
+
+    // Lengths first (FORM_MAX_LENGTH): nothing longer is tested, counted,
+    // stored or sent.
+    if (
+      isTooLong(name, FORM_MAX_LENGTH.name) ||
+      isTooLong(email, FORM_MAX_LENGTH.email) ||
+      isTooLong(message, FORM_MAX_LENGTH.memoryMessage)
+    ) {
+      return NextResponse.json(
+        { error: "Name, email or message too long" },
+        { status: 400 },
+      );
     }
 
     // Validate required fields (email is mandatory)

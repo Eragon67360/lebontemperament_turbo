@@ -3,6 +3,7 @@ import {
   parseDeletionNote,
 } from "@/lib/deletionRequest";
 import { errorCodes } from "@/lib/errorCodes";
+import { isMemberRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/formRateLimit";
 import { createMailer } from "@/lib/mail";
 import { readProfileName } from "@/lib/memberName";
 import { getContactEmail } from "@/lib/siteSettings";
@@ -43,6 +44,14 @@ export async function POST(request: Request) {
   const email = auth.user.email;
   if (!email) {
     return NextResponse.json(FAILED, { status: 400 });
+  }
+
+  // Per member account, before anything is sent (lib/formRateLimit.ts).
+  if (await isMemberRateLimited("deletion-request", auth.user.id)) {
+    return NextResponse.json(
+      { success: false, message: RATE_LIMITED_MESSAGE },
+      { status: 429 },
+    );
   }
 
   const mailer = createMailer();

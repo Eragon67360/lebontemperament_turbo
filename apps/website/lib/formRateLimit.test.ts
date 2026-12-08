@@ -1,9 +1,11 @@
 // Run with: npx tsx lib/formRateLimit.test.ts
 //
-// Rate limits of the public forms (audit SEC-010): the IP address and the
-// recipient are counted apart, as SHA-256 hashes only; a refused count
-// limits the submission; a count that fails never blocks it. The calls must
-// match the migration's rate_limit_allow(). Fake addresses only.
+// Rate limits of the public forms (audit SEC-010): the IP address, the
+// recipient and the form's daily total are counted apart, as SHA-256 hashes
+// only; a refused count limits the submission; a count that fails never
+// blocks it. The same for the members' e-mail routes (per account) and the
+// password sign-in (per IP and per address). The calls must match the
+// migration's rate_limit_allow(). Fake addresses only.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { limiter, resetFakes } from "./testing/routeFakes";
@@ -12,9 +14,15 @@ const {
   hashKey,
   ipKey,
   isFormRateLimited,
+  isMemberRateLimited,
+  isSignInRateLimited,
+  PER_FORM_DAILY,
   PER_IP,
+  PER_MEMBER,
   PER_RECIPIENT,
   recipientKey,
+  SIGN_IN_PER_EMAIL,
+  SIGN_IN_PER_IP,
 } = await import("./formRateLimit");
 
 const warnings: string[] = [];
@@ -64,6 +72,10 @@ assert.equal(recipientKey("+tag@example.com"), "+tag@example.com");
 // The limits as documented, within what rate_limit_allow() accepts.
 assert.deepEqual(PER_IP, { max: 5, windowSeconds: 600 });
 assert.deepEqual(PER_RECIPIENT, { max: 3, windowSeconds: 3600 });
+assert.deepEqual(PER_FORM_DAILY, { max: 150, windowSeconds: 86400 });
+assert.deepEqual(PER_MEMBER, { max: 5, windowSeconds: 3600 });
+assert.deepEqual(SIGN_IN_PER_EMAIL, { max: 10, windowSeconds: 600 });
+assert.deepEqual(SIGN_IN_PER_IP, { max: 20, windowSeconds: 600 });
 
 type Call = {
   scope: string;
@@ -88,9 +100,10 @@ function counter(answers: (boolean | Error)[]) {
 const visitor = headers({ "x-real-ip": "203.0.113.7" });
 
 async function main() {
-  // Allowed: counted once per IP and once per recipient, as hashes.
+  // Allowed: counted once per IP, once per recipient and once in the
+  // form's daily total, as hashes.
   {
-    const { calls, count } = counter([true, true]);
+    const { calls, count } = counter([true, true, true]);
     assert.equal(
       await isFormRateLimited(
         "contact",
@@ -112,6 +125,12 @@ async function main() {
         keyHash: hashKey("visiteur@example.com"),
         max: 3,
         windowSeconds: 3600,
+      },
+      {
+        scope: "contact:all",
+        keyHash: hashKey("all"),
+        max: 150,
+        windowSeconds: 86400,
       },
     ]);
     const sent = JSON.stringify(calls).toLowerCase();
@@ -146,6 +165,19 @@ async function main() {
     assert.deepEqual(
       calls.map((c) => c.scope),
       ["memory:ip", "memory:email"],
+    );
+  }
+
+  // The form's daily total reached: limited, whoever sends.
+  {
+    const { calls, count } = counter([true, true, false]);
+    assert.equal(
+      await isFormRateLimited("memory", visitor, "visiteur@example.com", count),
+      true,
+    );
+    assert.deepEqual(
+      calls.map((c) => c.scope),
+      ["memory:ip", "memory:email", "memory:all"],
     );
   }
 
@@ -212,6 +244,15 @@ async function main() {
           p_window_seconds: 3600,
         },
       },
+      {
+        fn: "rate_limit_allow",
+        args: {
+          p_scope: "contact:all",
+          p_key_hash: hashKey("all"),
+          p_max: 150,
+          p_window_seconds: 86400,
+        },
+      },
     ]);
 
     // The database says no: limited.
@@ -233,6 +274,85 @@ async function main() {
         mode,
       );
     }
+  }
+
+  // A member's e-mail route: counted per account id, as a hash.
+  {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const { calls, count } = counter([true]);
+    assert.equal(await isMemberRateLimited("contact-mobile", id, count), false);
+    assert.deepEqual(calls, [
+      {
+        scope: "contact-mobile:user",
+        keyHash: hashKey(id),
+        max: 5,
+        windowSeconds: 3600,
+      },
+    ]);
+    const refused = counter([false]);
+    assert.equal(
+      await isMemberRateLimited("deletion-request", id, refused.count),
+      true,
+    );
+    assert.deepEqual(
+      refused.calls.map((c) => c.scope),
+      ["deletion-request:user"],
+    );
+    warnings.length = 0;
+    const failing = counter([new Error("fetch failed")]);
+    assert.equal(
+      await isMemberRateLimited("contact-mobile", id, failing.count),
+      false,
+    );
+    assert.ok(warnings.some((w) => w.includes("limits not checked")));
+  }
+
+  // The password sign-in: per IP, then per address (lower case).
+  {
+    const { calls, count } = counter([true, true]);
+    assert.equal(
+      await isSignInRateLimited(visitor, " Member@Example.com ", count),
+      false,
+    );
+    assert.deepEqual(calls, [
+      {
+        scope: "login:ip",
+        keyHash: hashKey("203.0.113.7"),
+        max: 20,
+        windowSeconds: 600,
+      },
+      {
+        scope: "login:email",
+        keyHash: hashKey("member@example.com"),
+        max: 10,
+        windowSeconds: 600,
+      },
+    ]);
+    assert.equal(
+      await isSignInRateLimited(
+        visitor,
+        "member@example.com",
+        counter([true, false]).count,
+      ),
+      true,
+    );
+    assert.equal(
+      await isSignInRateLimited(
+        visitor,
+        "member@example.com",
+        counter([false]).count,
+      ),
+      true,
+    );
+    // The count fails: the sign-in goes ahead.
+    assert.equal(
+      await isSignInRateLimited(
+        visitor,
+        "member@example.com",
+        counter([new Error("timeout")]).count,
+      ),
+      false,
+    );
   }
 
   // The call matches the migration: function name, argument names and types,
@@ -257,8 +377,24 @@ async function main() {
     for (const form of ["contact", "subscribe", "memory"]) {
       assert.match(`${form}:ip`, new RegExp(scopeRule));
       assert.match(`${form}:email`, new RegExp(scopeRule));
+      assert.match(`${form}:all`, new RegExp(scopeRule));
     }
-    for (const limit of [PER_IP, PER_RECIPIENT]) {
+    for (const scope of [
+      "contact-mobile:user",
+      "deletion-request:user",
+      "login:ip",
+      "login:email",
+    ]) {
+      assert.match(scope, new RegExp(scopeRule));
+    }
+    for (const limit of [
+      PER_IP,
+      PER_RECIPIENT,
+      PER_FORM_DAILY,
+      PER_MEMBER,
+      SIGN_IN_PER_EMAIL,
+      SIGN_IN_PER_IP,
+    ]) {
       assert.ok(limit.max >= 1 && limit.windowSeconds <= 86400);
     }
   }

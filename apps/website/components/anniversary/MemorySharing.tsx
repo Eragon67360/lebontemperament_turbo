@@ -2,6 +2,7 @@
 
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { PROGRAMME_FIRST_YEAR } from "@/lib/anniversaryProgramme";
+import { FORM_MAX_LENGTH } from "@/lib/formLengths";
 import type { FormConfig, Memory } from "@/types/anniversary";
 import { toast } from "@heroui/react";
 import { FILL_TIME_FIELD, HONEYPOT_FIELD } from "@repo/domain/utils/formAbuse";
@@ -161,6 +162,7 @@ const MemorySharing = ({
                     name="name"
                     type="text"
                     autoComplete="name"
+                    maxLength={FORM_MAX_LENGTH.name}
                     required
                     disabled={isSubmitting}
                     value={formData.name}
@@ -177,6 +179,7 @@ const MemorySharing = ({
                     name="email"
                     type="email"
                     autoComplete="email"
+                    maxLength={FORM_MAX_LENGTH.email}
                     required
                     disabled={isSubmitting}
                     value={formData.email}
@@ -210,6 +213,7 @@ const MemorySharing = ({
                   id="memory-message"
                   name="message"
                   rows={4}
+                  maxLength={FORM_MAX_LENGTH.memoryMessage}
                   required
                   disabled={isSubmitting}
                   value={formData.message}
