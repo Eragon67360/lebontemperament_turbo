@@ -57,7 +57,7 @@ Mobile: `apps/mobile_app/.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SITE_URL`,
 
 ## Known quirks
 
-- **TypeScript versions differ on purpose**: the apps type-check with TypeScript 7 (`typescript@^7`); the root pins `5.9.3` because ESLint's parser (typescript-eslint) loads the root TypeScript and doesn't support 7 yet (measured on #417). Run type checks through `npm run check-types` (Turbo, per workspace).
+- **TypeScript versions differ on purpose**: the apps type-check with TypeScript 7 (`typescript@^7`); the root pins `6.0.3` because ESLint's parser (typescript-eslint) loads the root TypeScript and doesn't support 7 yet (measured on #417; typescript-eslint 8.75.0 declares `typescript >=4.8.4 <6.1.0`, read on 2026-12-08). Run type checks through `npm run check-types` (Turbo, per workspace).
 - **ESLint 10 runs on an `overrides` entry**: `eslint-plugin-react` 7.37.5 (the latest) declares ESLint up to 9 as its peer, and `overrides["eslint-plugin-react"]` in the root `package.json` lets npm install it next to ESLint 10. Its React version auto-detection calls `context.getFilename()`, which ESLint 10 removed, so `packages/eslint-config/next.js` sets `react.version` to `"19"` by hand: bump it with the apps' React major. Drop the override once the plugin declares ESLint 10.
 - **The pre-commit hook is light** (`lint-staged`: Prettier on staged files; no build, no version bump): see [workflow](workflow.md#the-pre-commit-hook).
 - **CI's Flutter analyzer fails on errors only** (`flutter analyze --no-fatal-infos --no-fatal-warnings` in `ci.yml` and the Android workflow; #362 tracks the warnings), while the [quality gates](quality-gates.md) ask for no new analyzer issue in what you touch: read the analyzer's full output yourself.
