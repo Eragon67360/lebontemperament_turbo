@@ -1,5 +1,4 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { requireInternalSecret } from "../_shared/caller-auth.ts";
 import { deliveryMessage } from "../_shared/delivery-messages.ts";
 import { arrivalSms } from "../_shared/delivery-sms.ts";
@@ -54,7 +53,7 @@ async function fetchOSRMDuration(
   }
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   // Only the pg_cron job may trigger arrival SMS.
   const refused = requireInternalSecret(req);
   if (refused) return refused;

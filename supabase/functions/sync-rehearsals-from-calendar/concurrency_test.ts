@@ -1,4 +1,8 @@
-import { assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "jsr:@std/assert@1.0.19";
 import { chunk, mapSettledWithConcurrency } from "./concurrency.ts";
 
 const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));

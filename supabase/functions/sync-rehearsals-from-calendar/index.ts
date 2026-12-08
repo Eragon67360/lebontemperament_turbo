@@ -1,5 +1,7 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "npm:@supabase/supabase-js@2.120.0";
 
 import { chunk, mapSettledWithConcurrency } from "./concurrency.ts";
 import {
@@ -145,7 +147,7 @@ function hasGoogleUpdate(
 }
 
 async function insertSyncLog(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   mode: SyncMode,
 ): Promise<string | null> {
   if (mode === "dry-run") return null;
@@ -165,7 +167,7 @@ async function insertSyncLog(
 }
 
 async function finalizeSyncLog(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   logId: string | null,
   stats: SyncStats,
   status: "success" | "partial" | "failed",
@@ -192,7 +194,7 @@ async function finalizeSyncLog(
 }
 
 async function hasSuccessfulRealRun(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
 ): Promise<boolean> {
   const { data, error } = await supabase
     .from("rehearsal_sync_logs")
@@ -237,7 +239,7 @@ function responsePayload(
   };
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -248,7 +250,7 @@ serve(async (req) => {
 
   let mode: SyncMode = "cron";
   let logId: string | null = null;
-  let supabase: ReturnType<typeof createClient> | null = null;
+  let supabase: SupabaseClient | null = null;
   const stats: SyncStats = {
     fetched: 0,
     created: 0,

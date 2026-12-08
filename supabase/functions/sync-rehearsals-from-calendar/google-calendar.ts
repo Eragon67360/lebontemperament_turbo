@@ -1,4 +1,4 @@
-import { importPKCS8, SignJWT } from "npm:jose@5.2.0";
+import { importPKCS8, SignJWT } from "npm:jose@5.10.0";
 
 import type { GoogleCalendarEvent } from "./types.ts";
 

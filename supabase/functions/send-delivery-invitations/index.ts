@@ -10,7 +10,7 @@
 //   already (« Renvoyer l'invitation »).
 //   → 200 { sentCount, failedCount, skippedNoPhone }
 //     400 { error: "no_date" } until the delivery has a date (scheduled_at).
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { requireSuperadmin } from "../_shared/caller-auth.ts";
 import { invitationSms } from "../_shared/delivery-sms.ts";
 import { sendSms } from "../_shared/sms.ts";

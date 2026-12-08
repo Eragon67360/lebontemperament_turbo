@@ -3,7 +3,7 @@
 //
 // Used by every function that pushes, send-push-notification included (its
 // topics in target.ts, and the devices of a group event's members).
-import * as jose from "npm:jose@5.2.0";
+import * as jose from "npm:jose@5.10.0";
 
 export interface ServiceAccount {
   project_id: string;

@@ -1,7 +1,7 @@
 // Google Drive access for the index sync: a read-only token from the service
 // account (same JWT-bearer flow as sync-rehearsals-from-calendar) and a
 // DriveReader over `files.get` and `files.list`.
-import { importPKCS8, SignJWT } from "npm:jose@5.2.0";
+import { importPKCS8, SignJWT } from "npm:jose@5.10.0";
 
 import { DriveAccessError, type DriveItem, type DriveReader } from "./plan.ts";
 

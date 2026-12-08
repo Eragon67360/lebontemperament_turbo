@@ -1,5 +1,5 @@
 // Run: npx -y deno test --node-modules-dir=none supabase/functions/notify-public-concerts/
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   type ConcertRow,
   daysBetween,
