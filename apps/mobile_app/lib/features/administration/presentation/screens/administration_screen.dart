@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lebontemperament/core/theme/app_fonts.dart';
+import 'package:lebontemperament/core/utils/safe_url.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:lebontemperament/core/constants/ui_constants.dart';
@@ -14,7 +15,6 @@ import 'package:lebontemperament/core/widgets/pdf_viewer_sheet.dart';
 import 'package:lebontemperament/data/models/ca_minute.dart';
 import 'package:lebontemperament/data/providers/data_providers.dart';
 import 'package:lebontemperament/data/services/site_documents_service.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 
@@ -220,12 +220,7 @@ class _TabBar extends StatelessWidget {
 class _ArchivesTab extends ConsumerWidget {
   const _ArchivesTab();
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
+  Future<void> _launchUrl(String url) => safeLaunchUrl(url);
 
   void _showPdfSheet(BuildContext context, String url, String fileName) {
     showModalBottomSheet<void>(
@@ -653,12 +648,7 @@ class _PdfChip extends StatelessWidget {
 class _ReglementTab extends StatelessWidget {
   const _ReglementTab();
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
+  Future<void> _launchUrl(String url) => safeLaunchUrl(url);
 
   void _showPdfSheet(BuildContext context, String path, String fileName) {
     final url = '$kWebsiteBaseUrl$path';
@@ -851,12 +841,7 @@ class _ReglementExtract extends StatelessWidget {
 class _LogicielsTab extends StatelessWidget {
   const _LogicielsTab();
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
+  Future<void> _launchUrl(String url) => safeLaunchUrl(url);
 
   @override
   Widget build(BuildContext context) {
