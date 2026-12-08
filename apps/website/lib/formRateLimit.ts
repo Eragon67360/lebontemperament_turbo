@@ -1,22 +1,31 @@
 import "server-only";
 
+import { clientIp } from "@/lib/clientIp";
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
 /**
- * Rate limits for the public forms that send an e-mail: contact, newsletter
- * sign-up, anniversary memory. Each submission counts once for the visitor's
- * IP address and once for the address it sends a confirmation to; past
- * either limit the route answers 429 and sends nothing.
+ * Rate limits of the routes that send e-mail or check a password.
+ *
+ * - The public forms (contact, newsletter sign-up, anniversary memory):
+ *   each submission counts once for the visitor's IP address, once for the
+ *   address it sends a confirmation to, and once in the form's daily total
+ *   (everyone together); past any limit the route answers 429 and sends
+ *   nothing.
+ * - The members' e-mail routes (the app's contact form, the account
+ *   deletion request): per member account.
+ * - The password sign-in: per IP address and per e-mail address typed.
  *
  * Counted in Supabase by `rate_limit_allow()` (migration
  * 20261026190227_form_rate_limits.sql), called with the service-role key.
- * Only SHA-256 hashes of the IP address and the e-mail address are sent and
- * stored. When the count can't be taken (migration not applied yet, network,
- * missing key), the form goes ahead and a warning is logged: the limits
- * never stop a real person's message because of an outage.
+ * Only SHA-256 hashes of the IP address, the e-mail address or the account
+ * id are sent and stored. When the count can't be taken (migration not
+ * applied yet, network, missing key), the request goes ahead and a warning
+ * is logged: the limits never stop a real person because of an outage.
+ * These limits are the app's own; the reverse proxy in front of the server
+ * adds none.
  */
 
 export type PublicForm = "contact" | "subscribe" | "memory";
@@ -36,6 +45,28 @@ export const PER_IP: RateLimit = { max: 5, windowSeconds: 10 * 60 };
  */
 export const PER_RECIPIENT: RateLimit = { max: 3, windowSeconds: 60 * 60 };
 
+/**
+ * Every submission of one public form, from everyone together: 150 a day.
+ * The association receives a few a day; past this total the form waits for
+ * the next day rather than fill the mailbox or use up its sending quota.
+ */
+export const PER_FORM_DAILY: RateLimit = {
+  max: 150,
+  windowSeconds: 24 * 60 * 60,
+};
+
+/** The members' e-mail routes, per account: 5 messages an hour. */
+export type MemberAction = "contact-mobile" | "deletion-request";
+export const PER_MEMBER: RateLimit = { max: 5, windowSeconds: 60 * 60 };
+
+/**
+ * Password sign-ins (successful or not) in 10 minutes: 10 per e-mail address
+ * typed, 20 per IP address (several members can sign in from one network:
+ * a rehearsal room, a family).
+ */
+export const SIGN_IN_PER_EMAIL: RateLimit = { max: 10, windowSeconds: 10 * 60 };
+export const SIGN_IN_PER_IP: RateLimit = { max: 20, windowSeconds: 10 * 60 };
+
 export const RATE_LIMITED_MESSAGE =
   "Trop de demandes. Réessayez dans quelques minutes.";
 
@@ -45,18 +76,6 @@ const COUNT_TIMEOUT_MS = 3000;
 /** SHA-256 of the value, as 64 lowercase hex characters. */
 export function hashKey(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
-}
-
-/**
- * The visitor's IP address: Vercel's `x-real-ip`, else the first entry of
- * `x-forwarded-for` (both set by Vercel, not by the browser). Null when
- * neither is there (local development).
- */
-export function clientIp(headers: Headers): string | null {
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || null;
 }
 
 /** The eight 16-bit groups of a valid IPv6 address (`::` and a dotted tail expanded). */
@@ -146,9 +165,43 @@ function countInSupabase(): CountSubmission {
   };
 }
 
+type Check = [scope: string, key: string, limit: RateLimit];
+
 /**
- * Whether this submission of `form` goes over the per-IP or the
- * per-recipient limit (`email` is the address the form would write to).
+ * Counts `checks` in order, each key hashed: true (limited) at the first
+ * one refused, the later ones not counted. Never throws: if a count fails,
+ * the request is allowed and a warning logged.
+ */
+async function isOverAnyLimit(
+  label: string,
+  checks: Check[],
+  count: CountSubmission,
+): Promise<boolean> {
+  for (const [scope, key, limit] of checks) {
+    try {
+      if (!(await count(scope, hashKey(key), limit))) return true;
+    } catch (error) {
+      console.warn(
+        `[rate-limit] ${label}: limits not checked, submission allowed:`,
+        error instanceof Error ? error.message : error,
+      );
+      return false;
+    }
+  }
+  return false;
+}
+
+/** The per-IP check, or none (with a warning) when there is no client IP. */
+function ipChecks(label: string, headers: Headers, limit: RateLimit): Check[] {
+  const ip = clientIp(headers);
+  if (ip) return [[`${label}:ip`, ipKey(ip), limit]];
+  console.warn(`[rate-limit] ${label}: no client IP, per-IP limit skipped`);
+  return [];
+}
+
+/**
+ * Whether this submission of `form` goes over the per-IP, the per-recipient
+ * or the daily limit (`email` is the address the form would write to).
  * Counts the submission when it is allowed. Never throws: if the count
  * fails, the submission is allowed and a warning logged.
  */
@@ -158,25 +211,50 @@ export async function isFormRateLimited(
   email: string,
   count: CountSubmission = countInSupabase(),
 ): Promise<boolean> {
-  const checks: [scope: string, key: string, limit: RateLimit][] = [];
-  const ip = clientIp(headers);
-  if (ip) {
-    checks.push([`${form}:ip`, ipKey(ip), PER_IP]);
-  } else {
-    console.warn(`[rate-limit] ${form}: no client IP, per-IP limit skipped`);
-  }
-  checks.push([`${form}:email`, recipientKey(email), PER_RECIPIENT]);
+  return isOverAnyLimit(
+    form,
+    [
+      ...ipChecks(form, headers, PER_IP),
+      [`${form}:email`, recipientKey(email), PER_RECIPIENT],
+      // Last, so a visitor already past their own limit uses none of it.
+      [`${form}:all`, "all", PER_FORM_DAILY],
+    ],
+    count,
+  );
+}
 
-  for (const [scope, key, limit] of checks) {
-    try {
-      if (!(await count(scope, hashKey(key), limit))) return true;
-    } catch (error) {
-      console.warn(
-        `[rate-limit] ${form}: limits not checked, submission allowed:`,
-        error instanceof Error ? error.message : error,
-      );
-      return false;
-    }
-  }
-  return false;
+/**
+ * Whether the member `userId` goes over PER_MEMBER for `action`. Counts the
+ * request when it is allowed; never throws (fails open, like the forms).
+ */
+export async function isMemberRateLimited(
+  action: MemberAction,
+  userId: string,
+  count: CountSubmission = countInSupabase(),
+): Promise<boolean> {
+  return isOverAnyLimit(
+    action,
+    [[`${action}:user`, userId, PER_MEMBER]],
+    count,
+  );
+}
+
+/**
+ * Whether this password sign-in goes over the per-IP or the per-address
+ * limit (`email` as typed, compared in lower case). Counts it when allowed;
+ * never throws (fails open, like the forms).
+ */
+export async function isSignInRateLimited(
+  headers: Headers,
+  email: string,
+  count: CountSubmission = countInSupabase(),
+): Promise<boolean> {
+  return isOverAnyLimit(
+    "login",
+    [
+      ...ipChecks("login", headers, SIGN_IN_PER_IP),
+      ["login:email", email.trim().toLowerCase(), SIGN_IN_PER_EMAIL],
+    ],
+    count,
+  );
 }

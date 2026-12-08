@@ -1,7 +1,7 @@
 // Role matrix of the website's sign-in checks (utils/auth.ts): the members'
-// API routes only ask for a signed-in account, whatever its role (row-level
-// security decides what it then reads); the admin preview of /40-ans asks for
-// an admin or superadmin. Supabase and the request headers are fakes; each
+// API routes ask for a member, a signed-in account with a profile row,
+// whatever its role (row-level security decides what it then reads); the
+// admin preview of /40-ans asks for an admin or superadmin. Supabase and the request headers are fakes; each
 // row is one kind of caller and the whole table is compared at once.
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -35,12 +35,15 @@ const state: {
   bearer: Caller;
   authorization: string | null;
   profileReads: number;
+  /** The profile reads fail (a database hiccup). */
+  profileError: boolean;
   bearerOptions: unknown;
 } = {
   cookie: CALLERS.anonymous,
   bearer: CALLERS.anonymous,
   authorization: null,
   profileReads: 0,
+  profileError: false,
   bearerOptions: undefined,
 };
 
@@ -65,11 +68,15 @@ function fakeSupabase(caller: () => Caller, acceptsToken: boolean) {
       const { user, profile } = caller();
       return {
         select(columns: string) {
-          assert.equal(columns, "role");
+          assert.ok(["role", "id"].includes(columns), columns);
           return {
             eq(column: string, id: unknown) {
               assert.equal(column, "id");
               assert.equal(id, user?.id);
+              const failed = {
+                data: null,
+                error: { code: "PGRST000", message: "unavailable" },
+              };
               return {
                 single: async () =>
                   profile
@@ -78,6 +85,14 @@ function fakeSupabase(caller: () => Caller, acceptsToken: boolean) {
                         data: null,
                         error: { code: "PGRST116", message: "0 rows" },
                       },
+                // The member check: the caller's own row, or none.
+                maybeSingle: async () => {
+                  assert.equal(columns, "id");
+                  if (state.profileError) return failed;
+                  return profile && user
+                    ? { data: { id: user.id }, error: null }
+                    : { data: null, error: null };
+                },
               };
             },
           };
@@ -165,14 +180,16 @@ for (const [who, caller] of Object.entries(CALLERS)) {
   state.authorization = null;
   state.profileReads = 0;
   const cookie = signedIn(await requireUser());
-  assert.equal(state.profileReads, 0, "no role is read");
+  // Signed in: the own profile row is read once, with the caller's client.
+  assert.equal(state.profileReads, caller.user ? 1 : 0, "one profile read");
 
   // The mobile app: a bearer token (an invalid one when signed out).
   state.cookie = CALLERS.anonymous;
   state.bearer = caller;
   state.authorization = `Bearer ${caller.user ? VALID_TOKEN : "not-a-token"}`;
+  state.profileReads = 0;
   const bearer = signedIn(await requireUser());
-  assert.equal(state.profileReads, 0, "no role is read");
+  assert.equal(state.profileReads, caller.user ? 1 : 0, "one profile read");
 
   state.cookie = caller;
   state.authorization = null;
@@ -208,8 +225,23 @@ assert.deepEqual(matrix, {
   superadmin: admin,
   "no role": member,
   "unknown role": member,
-  "no profile": member,
+  // An account without a profile row is not a member.
+  "no profile": {
+    cookie: "403 Accès réservé aux membres",
+    bearer: "403 Accès réservé aux membres",
+    checkAdminAuth: "not admin",
+  },
 });
+
+// The profile can't be read: refused like no profile, with either client.
+state.profileError = true;
+state.cookie = CALLERS.user;
+state.authorization = null;
+assert.equal(signedIn(await requireUser()), "403 Accès réservé aux membres");
+state.bearer = CALLERS.user;
+state.authorization = `Bearer ${VALID_TOKEN}`;
+assert.equal(signedIn(await requireUser()), "403 Accès réservé aux membres");
+state.profileError = false;
 
 // A bearer token decides on its own: an invalid one is refused even with a
 // valid session cookie, and the client it builds sends that token.

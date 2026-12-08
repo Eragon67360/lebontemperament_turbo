@@ -1,8 +1,13 @@
 import { MEMBER_REHEARSAL_COLUMNS } from "@/lib/publicConcerts";
 import { requireUser } from "@/utils/auth";
-import { createAdminClient } from "@/utils/supabase/admin";
 import { NextResponse } from "next/server";
 
+/**
+ * GET /api/rehearsals — every rehearsal, for a member (requireUser). Read
+ * with the caller's own client: row-level security lets signed-in accounts
+ * read the table ("Signed-in users read rehearsals", migration
+ * 20261026192437_rehearsals_members_only.sql), so no service-role key here.
+ */
 export async function GET() {
   const authCheck = await requireUser();
   if (!authCheck.authorized) {
@@ -13,9 +18,7 @@ export async function GET() {
   }
 
   try {
-    const supabase = createAdminClient();
-
-    const { data, error } = await supabase
+    const { data, error } = await authCheck.supabase
       .from("rehearsals")
       .select(MEMBER_REHEARSAL_COLUMNS)
       .order("date", { ascending: true });

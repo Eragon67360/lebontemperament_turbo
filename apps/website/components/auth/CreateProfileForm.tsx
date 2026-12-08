@@ -2,6 +2,7 @@
 
 import { LinkButton } from "@/components/LinkButton";
 import { useSiteSettings } from "@/components/providers/SiteSettingsProvider";
+import { adoptInvitationSession } from "@/lib/inviteSession";
 import RouteNames from "@/utils/routes";
 import { loadBrowserClient } from "@/utils/supabase/lazy";
 import {
@@ -40,14 +41,14 @@ export default function CreateProfileForm() {
         }
 
         try {
+          // Signs out another account first, and keeps the session for a
+          // member only, as the sign-in paths do (lib/inviteSession.ts).
           const supabase = await loadBrowserClient();
-          const { error } = await supabase.auth.refreshSession({
-            refresh_token: refreshToken,
+          const adopted = await adoptInvitationSession(supabase, {
+            accessToken,
+            refreshToken,
           });
-
-          if (error) {
-            throw error;
-          }
+          if (adopted !== "ok") setInvalidLink(true);
         } catch (error) {
           console.error("Session refresh error:", error);
           setInvalidLink(true);

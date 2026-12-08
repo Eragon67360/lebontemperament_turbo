@@ -72,11 +72,10 @@ export function parseMemoryYear(
 }
 
 /**
- * Builds the row a submission becomes. The id is chosen here, not read back
- * from the database: visitors and members may insert a memory but have no
- * SELECT policy on `anniversary_memories`, so the insert must not return the
- * row (see `insertPendingMemory`). A new memory always starts pending,
- * whatever the form sends; the admin approves it (#743).
+ * Builds the row a submission becomes: these columns and no other. The id
+ * is chosen here, so the insert need not read the row back (see
+ * `insertPendingMemory`). A new memory always starts pending, whatever the
+ * form sends; the admin approves it (#743).
  */
 export function pendingMemoryRow(
   submission: MemorySubmission,
@@ -93,10 +92,12 @@ export function pendingMemoryRow(
 }
 
 /**
- * Stores a memory with the visitor's own session (anonymous or member).
- * Deliberately no `.select()` after the insert: the session may insert but
- * not read the table, and an insert that returns the row is refused as a
- * whole. The caller already knows the id from `pendingMemoryRow`.
+ * Stores a memory. The route passes the service-role client, after its own
+ * checks (flag, honeypot, lengths, e-mail, rate limits): visitors don't
+ * write the table directly. No `.select()` after the insert: the caller
+ * already knows the id from `pendingMemoryRow`, and a client that may
+ * insert but not read the table (a visitor's session, before) would have
+ * the whole insert refused.
  */
 export async function insertPendingMemory(
   supabase: SupabaseClient<Database>,

@@ -21,7 +21,7 @@ Both Vercel projects build from the **repository root**, with a Turbo filter per
 
 ## The bare domain
 
-`lebontemperament.com` must be **connected to Production** in the website project's domains, not set to « Redirect to www.lebontemperament.com ». A domain-level redirect answers before the site runs, so it also redirects `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`, and Android App Links and iOS Universal Links refuse a redirected file (Play Console then lists the bare domain as not verified). The site itself sends every other path of the bare domain to `www` with a 308 (first rule of `redirects()` in `apps/website/next.config.js`).
+`lebontemperament.com` must be **connected to Production** in the website project's domains, not set to « Redirect to www.lebontemperament.com ». A domain-level redirect answers before the site runs, so it also redirects `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`, and Android App Links and iOS Universal Links refuse a redirected file (Play Console then lists the bare domain as not verified). The site itself sends every other path of the bare domain to `www` with a 308 carrying `Strict-Transport-Security` in production (`apps/website/proxy.ts`, `lib/bareDomain.ts`: a rule in `next.config.js` `redirects()` would answer without the headers).
 
 ## No `vercel.json`
 

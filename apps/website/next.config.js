@@ -31,17 +31,9 @@ const nextConfig = {
   transpilePackages: ["@repo/domain"],
   async redirects() {
     return [
-      {
-        // The bare domain sends every page to www, except the app-link files:
-        // Android App Links and iOS Universal Links refuse a redirected
-        // `/.well-known/` file, so `lebontemperament.com/l/<code>` could not
-        // open the app. Vercel serves the bare domain from this project
-        // (no domain-level redirect) so that this rule is the one that runs.
-        source: "/:path((?!\\.well-known/).*)",
-        has: [{ type: "host", value: "lebontemperament.com" }],
-        destination: "https://www.lebontemperament.com/:path",
-        permanent: true,
-      },
+      // The bare domain's redirect to www is in the proxy (lib/bareDomain.ts),
+      // so that it carries Strict-Transport-Security: Next sends the
+      // redirects below without the headers of headers().
       {
         source: "/nos-concerts",
         destination: "/concerts",
@@ -132,6 +124,10 @@ const nextConfig = {
     ],
     formats: ["image/webp", "image/avif"],
     minimumCacheTTL: 60,
+    // At most 500 MB of optimized images on disk, the least recently used
+    // deleted first. Without it Next takes half the free disk measured at
+    // start, and the self-hosted server shares one disk between the apps.
+    maximumDiskCacheSize: 500_000_000,
     qualities: [25, 50, 75, 90, 100],
   },
   async headers() {
@@ -164,6 +160,17 @@ const nextConfig = {
       .filter((origin, index, self) => self.indexOf(origin) === index) // Remove duplicates
       .join(" ");
 
+    // No script policy yet: the directives below restrict what needs no
+    // inventory of the pages' scripts. No page uses <base>, <object> or
+    // <embed>, and every form posts to the site itself (donations are a
+    // link to HelloAsso).
+    const contentSecurityPolicy = [
+      `frame-ancestors ${frameAncestors}`,
+      "base-uri 'self'",
+      "object-src 'none'",
+      "form-action 'self'",
+    ].join("; ");
+
     return [
       {
         // Every path but the Drive file proxy, which sends its own policy
@@ -173,7 +180,7 @@ const nextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: `frame-ancestors ${frameAncestors};`,
+            value: `${contentSecurityPolicy};`,
           },
         ],
       },
@@ -189,8 +196,10 @@ const nextConfig = {
             value: "nosniff",
           },
           {
+            // Other sites get the origin only, and nothing from https to
+            // http (the browsers' default, stated).
             key: "Referrer-Policy",
-            value: "origin-when-cross-origin",
+            value: "strict-origin-when-cross-origin",
           },
           {
             key: "Permissions-Policy",
