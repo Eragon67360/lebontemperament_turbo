@@ -11,6 +11,7 @@ import {
   TextField,
   toast,
 } from "@heroui/react";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { FILL_TIME_FIELD, HONEYPOT_FIELD } from "@repo/domain/utils/formAbuse";
 import Image from "next/image";
 import Link from "next/link";
@@ -37,11 +38,6 @@ const ContactForm = () => {
   useEffect(() => {
     openedAt.current = performance.now();
   }, []);
-
-  // Validate email format
-  const isValidEmail = (email: string) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  };
 
   // Validate form fields
   const validateField = useCallback(

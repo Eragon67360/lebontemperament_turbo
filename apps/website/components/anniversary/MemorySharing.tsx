@@ -4,6 +4,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { PROGRAMME_FIRST_YEAR } from "@/lib/anniversaryProgramme";
 import type { FormConfig, Memory } from "@/types/anniversary";
 import { toast } from "@heroui/react";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { FILL_TIME_FIELD, HONEYPOT_FIELD } from "@repo/domain/utils/formAbuse";
 import { motion, useInView } from "motion/react";
 import Link from "next/link";
@@ -53,11 +54,10 @@ const MemorySharing = ({
     openedAt.current = performance.now();
   }, []);
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const isSubmitDisabled =
     formData.name.trim() === "" ||
     formData.email.trim() === "" ||
-    !emailRegex.test(formData.email) ||
+    !isValidEmail(formData.email) ||
     formData.message.trim() === "";
 
   const handleSubmit = async (e: React.FormEvent) => {

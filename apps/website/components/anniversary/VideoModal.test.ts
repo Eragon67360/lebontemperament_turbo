@@ -44,6 +44,21 @@ assert.deepEqual(getEmbed("https://vimeo.com/123456789?share=copy"), {
   url: "https://player.vimeo.com/video/123456789?autoplay=1&dnt=1",
   provider: "Vimeo",
 });
+for (const link of [
+  "vimeo.com/123456789",
+  "https://www.vimeo.com/123456789",
+  "https://player.vimeo.com/video/123456789",
+  "https://vimeo.com/channels/staffpicks/123456789",
+]) {
+  assert.deepEqual(
+    getEmbed(link),
+    {
+      url: "https://player.vimeo.com/video/123456789?autoplay=1&dnt=1",
+      provider: "Vimeo",
+    },
+    `Vimeo ${link}`,
+  );
+}
 
 // Anything else, or an id that is not 11 characters, stays an iframe of the link.
 for (const link of [
@@ -51,6 +66,10 @@ for (const link of [
   "https://youtu.be/too-short",
   "https://www.youtube.com/watch?v=",
   "https://www.youtube.com/@some-channel",
+  "https://example.com/vimeo.com/123456789",
+  "https://example.com/?next=https://vimeo.com/123456789",
+  "https://notvimeo.com/123456789",
+  "https://vimeo.com/",
   "",
 ]) {
   assert.deepEqual(

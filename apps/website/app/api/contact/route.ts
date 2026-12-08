@@ -3,6 +3,7 @@ import { isFormRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/formRateLimit";
 import { createMailer } from "@/lib/mail";
 import { getContactEmail } from "@/lib/siteSettings";
 import { ContactFormProps } from "@/types/contactFormData";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { detectFormAbuse } from "@repo/domain/utils/formAbuse";
 import { escapeHtml, escapeHtmlWithBreaks } from "@repo/domain/utils/html";
 import { NextRequest, NextResponse } from "next/server";
@@ -25,8 +26,6 @@ const INVALID = {
 
 const RATE_LIMITED = { success: false, message: RATE_LIMITED_MESSAGE };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 export async function POST(request: NextRequest) {
@@ -43,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     const { firstName, lastName, email, subject, message } =
       body as ContactFormProps;
-    if (!EMAIL_PATTERN.test(text(email)) || !text(message).trim()) {
+    if (!isValidEmail(email) || !text(message).trim()) {
       return NextResponse.json(INVALID, { status: 400 });
     }
 
