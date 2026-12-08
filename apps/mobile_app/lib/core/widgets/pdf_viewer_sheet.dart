@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lebontemperament/core/theme/app_fonts.dart';
 import 'package:lebontemperament/core/utils/safe_url.dart';
+import 'package:logger/logger.dart';
 import 'package:pdfx/pdfx.dart';
 
 /// Writes a PDF to [savePath]; see [PdfViewerSheet.load].
@@ -124,7 +125,8 @@ class _PdfViewerSheetState extends State<PdfViewerSheet> {
       });
     } catch (e, st) {
       if (_cancelToken.isCancelled) return;
-      debugPrint('PDF load error: $e\n$st');
+      // The error's text can hold the document's address: log its kind only.
+      Logger().w('PDF load error: ${e.runtimeType}', stackTrace: st);
       if (!mounted) return;
       setState(() {
         _error = _messageFor(e);
