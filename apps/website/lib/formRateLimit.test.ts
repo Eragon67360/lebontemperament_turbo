@@ -9,7 +9,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { limiter, resetFakes } from "./testing/routeFakes";
 
 const {
-  clientIp,
   hashKey,
   ipKey,
   isFormRateLimited,
@@ -30,23 +29,7 @@ assert.equal(
 );
 assert.match(hashKey("visiteur@example.com"), /^[0-9a-f]{64}$/);
 
-// The visitor's IP: Vercel's x-real-ip, else the first x-forwarded-for entry.
 const headers = (init: Record<string, string>) => new Headers(init);
-assert.equal(
-  clientIp(
-    headers({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.1" }),
-  ),
-  "203.0.113.7",
-);
-assert.equal(
-  clientIp(headers({ "x-forwarded-for": " 198.51.100.1 , 10.0.0.1" })),
-  "198.51.100.1",
-);
-assert.equal(
-  clientIp(headers({ "x-real-ip": " ", "x-forwarded-for": "198.51.100.1" })),
-  "198.51.100.1",
-);
-assert.equal(clientIp(headers({})), null);
 
 // IPv4 as is, IPv4-mapped IPv6 as IPv4, IPv6 by its /64 network.
 assert.equal(ipKey("203.0.113.7"), "203.0.113.7");

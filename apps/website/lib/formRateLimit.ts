@@ -1,5 +1,6 @@
 import "server-only";
 
+import { clientIp } from "@/lib/clientIp";
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
@@ -45,18 +46,6 @@ const COUNT_TIMEOUT_MS = 3000;
 /** SHA-256 of the value, as 64 lowercase hex characters. */
 export function hashKey(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
-}
-
-/**
- * The visitor's IP address: Vercel's `x-real-ip`, else the first entry of
- * `x-forwarded-for` (both set by Vercel, not by the browser). Null when
- * neither is there (local development).
- */
-export function clientIp(headers: Headers): string | null {
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || null;
 }
 
 /** The eight 16-bit groups of a valid IPv6 address (`::` and a dotted tail expanded). */
