@@ -31,6 +31,7 @@ import type {
   SyncMode,
   SyncStats,
 } from "./types.ts";
+import { safeEqual } from "../_shared/caller-auth.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
 
 const EXTRACT_CONCURRENCY = 4;
@@ -266,6 +267,18 @@ Deno.serve(async (req) => {
     errors: [],
   };
 
+  // The caller first: nothing is read from the request, and nothing about
+  // the configuration is said, before the secret matches.
+  const syncSecret = Deno.env.get("SYNC_CRON_SECRET");
+  if (!syncSecret) {
+    console.error("SYNC_CRON_SECRET is not set");
+    return jsonResponse({ ok: false, error: "Server misconfigured" }, 500);
+  }
+  if (!safeEqual(req.headers.get("x-sync-secret") ?? "", syncSecret)) {
+    log("unauthorized");
+    return jsonResponse({ ok: false, error: "Unauthorized" }, 401);
+  }
+
   try {
     mode = getMode(req);
     const writeback = getWriteback(req, mode);
@@ -274,12 +287,6 @@ Deno.serve(async (req) => {
       method: req.method,
       writeback: writeback.kind,
     });
-
-    const syncSecret = requireEnv("SYNC_CRON_SECRET");
-    if (req.headers.get("x-sync-secret") !== syncSecret) {
-      log("unauthorized", { mode });
-      return jsonResponse({ ok: false, error: "Unauthorized" }, 401);
-    }
 
     supabase = createClient(requireEnv("SUPABASE_URL"), requireServiceKey());
 
