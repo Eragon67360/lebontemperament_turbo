@@ -221,7 +221,8 @@ export const galleryVideoFormSchema = z.object({
 });
 export type GalleryVideoFormValues = z.output<typeof galleryVideoFormSchema>;
 
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A page address segment: « concert-de-noel-2024 ». */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** A concert story (the website's `/concerts/[slug]` page). */
 export const projectFormSchema = z.object({

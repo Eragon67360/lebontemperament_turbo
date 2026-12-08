@@ -1,6 +1,12 @@
 // app/api/projects/route.ts
 import { PROJECT_COLUMNS } from "@/lib/columns";
+import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
+import {
+  projectCreateSchema,
+  projectPatchSchema,
+} from "@/utils/projects/apiSchemas";
 import {
   REVALIDATE,
   revalidateWebsiteAfterResponse,
@@ -46,22 +52,24 @@ export async function POST(request: Request) {
     );
   }
 
+  // Only what the story dialog sends; anything else is refused.
+  const parsed = parsePatchBody(projectCreateSchema, await readJson(request));
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status },
+    );
+  }
+
   try {
     const supabase = await createClient();
-    const json = await request.json();
-
-    // Ensure slug is unique and valid
-    if (!json.slug) {
-      return NextResponse.json({ error: "Slug is required" }, { status: 400 });
-    }
-
     const { data, error } = await supabase
       .from("projects")
-      .insert(json)
+      .insert(parsed.data)
       .select(PROJECT_COLUMNS)
       .single();
 
-    if (error) throw error;
+    if (error) return databaseErrorResponse(error, "Error creating project");
 
     revalidateWebsiteAfterResponse(REVALIDATE.stories);
     return NextResponse.json(data);
@@ -92,17 +100,23 @@ export async function PUT(request: Request) {
     );
   }
 
+  const parsed = parsePatchBody(projectPatchSchema, await readJson(request));
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status },
+    );
+  }
+
   try {
     const supabase = await createClient();
-    const json = await request.json();
-
     const { data, error } = await supabase
       .from("projects")
-      .update(json)
+      .update(parsed.data)
       .eq("id", projectId)
       .select(PROJECT_COLUMNS);
 
-    if (error) throw error;
+    if (error) return databaseErrorResponse(error, "Error updating project");
 
     revalidateWebsiteAfterResponse(REVALIDATE.stories);
     return NextResponse.json(data);

@@ -1,7 +1,10 @@
 // app/api/projects/[id]/route.ts
 import { destroyUploadedAsset } from "@/lib/cloudinaryAssets";
 import { PROJECT_COLUMNS } from "@/lib/columns";
+import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
+import { projectPatchSchema } from "@/utils/projects/apiSchemas";
 import {
   REVALIDATE,
   revalidateWebsiteAfterResponse,
@@ -59,19 +62,27 @@ export async function PUT(
     );
   }
 
+  // The dialog's fields, or `{ display_order }` from the reorder; nothing else.
+  const parsed = parsePatchBody(projectPatchSchema, await readJson(request));
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status },
+    );
+  }
+
   try {
     const supabase = await createClient();
     const { id } = await params;
-    const json = await request.json();
 
     const { data, error } = await supabase
       .from("projects")
-      .update(json)
+      .update(parsed.data)
       .eq("id", id)
       .select(PROJECT_COLUMNS)
       .single();
 
-    if (error) throw error;
+    if (error) return databaseErrorResponse(error, "Error updating project");
 
     revalidateWebsiteAfterResponse(REVALIDATE.stories);
     return NextResponse.json(data);

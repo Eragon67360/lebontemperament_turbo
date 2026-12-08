@@ -1,7 +1,9 @@
 // app/api/folders/[id]/route.ts
 import { FOLDER_COLUMNS } from "@/lib/columns";
-import { UpdateFolderDTO } from "@/types/files";
+import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
+import { folderPatchSchema } from "@/utils/storageExplorer/apiSchemas";
 import { createClient } from "@/utils/supabase/server";
 import { storagePathBatches } from "@/utils/workFiles";
 import { NextResponse } from "next/server";
@@ -19,19 +21,24 @@ export async function PATCH(
     );
   }
 
-  const supabase = await createClient();
-  const updates: UpdateFolderDTO = await request.json();
+  // A new name or parent; nothing else.
+  const parsed = parsePatchBody(folderPatchSchema, await readJson(request));
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status },
+    );
+  }
 
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("folders")
-    .update(updates)
+    .update(parsed.data)
     .eq("id", id)
     .select(FOLDER_COLUMNS)
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return databaseErrorResponse(error, "Failed to update the folder");
 
   return NextResponse.json(data);
 }
