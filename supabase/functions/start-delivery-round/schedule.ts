@@ -1,31 +1,10 @@
 // Pure helpers of start-delivery-round, covered by schedule_test.ts.
+import type { Position } from "../_shared/position.ts";
 
 export interface Stop {
   id: string;
   latitude: number;
   longitude: number;
-}
-
-export interface Position {
-  lat: number;
-  lng: number;
-}
-
-/** A position sent by the app: two finite numbers, or nothing. */
-export function readPosition(
-  lat: unknown,
-  lng: unknown,
-): Position | null | "invalid" {
-  if (lat == null && lng == null) return null;
-  if (
-    typeof lat !== "number" ||
-    typeof lng !== "number" ||
-    !Number.isFinite(lat) ||
-    !Number.isFinite(lng)
-  ) {
-    return "invalid";
-  }
-  return { lat, lng };
 }
 
 /** The driver's position (when known) then the stops, as OSRM `lng,lat` pairs. */

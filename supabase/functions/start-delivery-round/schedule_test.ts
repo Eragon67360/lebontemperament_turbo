@@ -1,11 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 
-import {
-  readPosition,
-  routeCoordinates,
-  scheduleStops,
-  type Stop,
-} from "./schedule.ts";
+import { routeCoordinates, scheduleStops, type Stop } from "./schedule.ts";
 
 const start = new Date("2026-12-12T08:00:00.000Z");
 const stops: Stop[] = [
@@ -58,14 +53,4 @@ Deno.test("route coordinates are lng,lat, driver first", () => {
     routeCoordinates(null, stops.slice(0, 2)),
     "7.75,48.58;7.7,48.6",
   );
-});
-
-Deno.test("a position is two finite numbers or nothing", () => {
-  assertEquals(readPosition(48.5, 7.6), { lat: 48.5, lng: 7.6 });
-  assertEquals(readPosition(undefined, undefined), null);
-  assertEquals(readPosition(null, null), null);
-  assertEquals(readPosition(48.5, undefined), "invalid");
-  assertEquals(readPosition("48.5", "7.6"), "invalid");
-  assertEquals(readPosition(48.5, Infinity), "invalid");
-  assertEquals(readPosition("1;2", 3), "invalid");
 });

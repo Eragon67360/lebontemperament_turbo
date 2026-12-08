@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { requireSuperadmin } from "../_shared/caller-auth.ts";
+import { readPosition } from "../_shared/position.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
+import { orderFromTrip, tripUrl } from "./trip.ts";
 import {
   fetchWithTimeout,
   OSRM_TIMEOUT_MS,
@@ -90,12 +92,20 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { deliveryId, startLat, startLng } = body as {
       deliveryId: string;
-      startLat?: number;
-      startLng?: number;
+      startLat?: unknown;
+      startLng?: unknown;
     };
 
     if (!deliveryId) {
       return new Response(JSON.stringify({ error: "Missing deliveryId" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const driver = readPosition(startLat, startLng);
+    if (driver === "invalid") {
+      return new Response(JSON.stringify({ error: "Invalid start position" }), {
         status: 400,
         headers: { "Content-Type": "application/json" },
       });
@@ -136,30 +146,19 @@ Deno.serve(async (req) => {
       );
     }
 
-    const hasDriver = startLat != null && startLng != null;
-
-    // Build coordinates: OSRM uses lng,lat
-    const coordsList: { lng: number; lat: number }[] = hasDriver
-      ? [
-          { lng: startLng!, lat: startLat! },
-          ...withCoords.map((r) => ({ lng: r.longitude, lat: r.latitude })),
-        ]
-      : withCoords.map((r) => ({ lng: r.longitude, lat: r.latitude }));
-
-    const coordsStr = coordsList.map((c) => `${c.lng},${c.lat}`).join(";");
-    const recipientStartIndex = hasDriver ? 1 : 0;
-
+    // Build final order: optimized first, then those without coords
     let ordered: RecipientWithCoords[];
     let optimizationMethod: "osrm" | "nearest_neighbor" = "nearest_neighbor";
 
     try {
-      const params = new URLSearchParams({
-        roundtrip: "false",
-        source: hasDriver ? "first" : "any",
-        destination: hasDriver ? "last" : "any",
-      });
-      const osrmUrl = `${OSRM_BASE}/trip/v1/driving/${coordsStr}?${params}`;
-      const osrmRes = await fetchWithTimeout(OSRM_TIMEOUT_MS, osrmUrl);
+      // One point: nothing to order, and nothing OSRM could route.
+      if (withCoords.length + (driver ? 1 : 0) < 2) {
+        throw new Error("a single point");
+      }
+      const osrmRes = await fetchWithTimeout(
+        OSRM_TIMEOUT_MS,
+        tripUrl(OSRM_BASE, driver, withCoords),
+      );
 
       if (!osrmRes.ok) {
         throw new Error(`OSRM returned ${osrmRes.status}`);
@@ -170,54 +169,41 @@ Deno.serve(async (req) => {
         throw new Error(osrmJson.message || "OSRM request failed");
       }
 
-      const waypoints = osrmJson.waypoints as Array<{
-        waypoint_index: number;
-        location: [number, number];
-      }>;
-
-      if (!waypoints || waypoints.length === 0) {
-        throw new Error("No waypoints in OSRM response");
-      }
-
-      // waypoints are in input order; waypoint_index = position in optimized trip
-      // Sort by waypoint_index to get visit order, then map to recipients
-      const sortedByTripOrder = [...waypoints].sort(
-        (a, b) => a.waypoint_index - b.waypoint_index,
-      );
-
-      // Map input indices to recipients (skip driver at index 0 when present)
-      ordered = sortedByTripOrder
-        .map((w) =>
-          waypoints.findIndex((wp) => wp.waypoint_index === w.waypoint_index),
-        )
-        .filter((idx) => idx >= recipientStartIndex)
-        .map((idx) => withCoords[idx - recipientStartIndex]);
+      ordered = orderFromTrip(osrmJson.waypoints, withCoords, driver !== null);
       optimizationMethod = "osrm";
     } catch (osrmErr) {
       console.warn(
-        "OSRM Trip failed, falling back to nearest-neighbor:",
-        osrmErr,
+        "OSRM Trip not used, falling back to nearest-neighbor:",
+        osrmErr instanceof Error ? osrmErr.message : osrmErr,
       );
-      const start = hasDriver
-        ? { lat: startLat!, lng: startLng! }
-        : {
-            lat: withCoords[0].latitude,
-            lng: withCoords[0].longitude,
-          };
+      const start = driver ?? {
+        lat: withCoords[0].latitude,
+        lng: withCoords[0].longitude,
+      };
       ordered = nearestNeighborOrder(withCoords, start);
     }
 
-    // Build final order: optimized first, then those without coords
     const orderedIds = ordered.map((r) => r.id);
     const withoutCoordsIds = withoutCoords.map((r) => r.id);
     const finalOrder = [...orderedIds, ...withoutCoordsIds];
 
+    let failedWrites = 0;
     for (let i = 0; i < finalOrder.length; i++) {
-      await supabaseAdmin
+      const { error: writeError } = await supabaseAdmin
         .from("delivery_recipients")
         .update({ sort_order: i })
         .eq("id", finalOrder[i])
         .eq("delivery_id", deliveryId);
+      if (writeError) {
+        failedWrites++;
+        console.error(
+          `sort_order not saved for recipient ${finalOrder[i]}:`,
+          writeError.message,
+        );
+      }
+    }
+    if (failedWrites > 0) {
+      throw new Error(`${failedWrites} sort_order writes failed`);
     }
 
     return new Response(

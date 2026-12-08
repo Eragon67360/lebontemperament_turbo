@@ -3,12 +3,8 @@ import { requireSuperadmin } from "../_shared/caller-auth.ts";
 import { deliveryMessage } from "../_shared/delivery-messages.ts";
 import { pushToRecipient } from "../_shared/delivery-push.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
-import {
-  readPosition,
-  routeCoordinates,
-  scheduleStops,
-  type Stop,
-} from "./schedule.ts";
+import { readPosition } from "../_shared/position.ts";
+import { routeCoordinates, scheduleStops, type Stop } from "./schedule.ts";
 import {
   fetchWithTimeout,
   OSRM_TIMEOUT_MS,
