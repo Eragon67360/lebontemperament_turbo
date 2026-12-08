@@ -182,8 +182,9 @@ jobs:
 
       # --- STEP 4: Rename and hand over to the release job ---
       - name: Rename Artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           mkdir -p release-artifacts
           mv apps/mobile_app/build/app/outputs/bundle/release/app-release.aab "release-artifacts/BT-App-v${VERSION}.aab"
           mv apps/mobile_app/build/app/outputs/flutter-apk/app-release.apk "release-artifacts/BT-App-v${VERSION}.apk"
