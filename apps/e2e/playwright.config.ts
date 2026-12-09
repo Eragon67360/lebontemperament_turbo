@@ -67,6 +67,9 @@ export default defineConfig({
       use: {
         baseURL: adminURL,
         storageState: ".auth/admin.json",
+        // Admins work in Paris time; the date pickers and the « today » the
+        // write tests pick must match the admin's Paris day.
+        timezoneId: "Europe/Paris",
         extraHTTPHeaders: protectionHeaders,
         httpCredentials: basicAuthFor(adminURL),
         ...loggedInCapture,

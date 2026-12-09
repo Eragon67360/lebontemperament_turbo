@@ -53,7 +53,11 @@ test("attach, open and remove event documents", async ({ page, request }) => {
   });
   await form.locator("#event-title").fill(name);
   await form.locator("#event-date-from").click();
+  // The admin lists split past and upcoming on the Paris day, and the
+  // browser runs in Paris time (playwright.config.ts): name today's button
+  // in Paris time too, or a run between 23:00 and 00:00 UTC picks yesterday.
   const todayLabel = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
     weekday: "long",
     day: "numeric",
     month: "long",
