@@ -44,5 +44,18 @@ post_install do |installer|
     target.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
     end
+    # The app asks for location « when in use » only (« Mode livraison », screen
+    # open; no « location » background mode since 3.0.0+170). geolocator still
+    # compiles an « Always » request, so App Store Connect asked for
+    # NSLocationAlwaysAndWhenInUseUsageDescription on 3.0.1 (171) (ITMS-90683).
+    # Compile that request out (the flag geolocator documents) instead of adding
+    # an « Always » purpose string; nothing changes at run time, since the
+    # Info.plist only has the « when in use » string.
+    if target.name == 'geolocator_apple'
+      target.build_configurations.each do |config|
+        defs = Array(config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || '$(inherited)')
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs + ['BYPASS_PERMISSION_LOCATION_ALWAYS=1']
+      end
+    end
   end
 end
