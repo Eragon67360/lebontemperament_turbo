@@ -18,6 +18,27 @@ interface VideoModalProps {
 type Embed = { url: string; provider: string };
 
 /**
+ * The numeric id of a Vimeo link (vimeo.com or one of its subdomains, with or
+ * without a scheme), read from the parsed host rather than from the text, so a
+ * link that only mentions vimeo.com somewhere else is not taken for one.
+ */
+const vimeoId = (link: string): string | null => {
+  const trimmed = link.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(
+      /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    );
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  const host = parsed.hostname.toLowerCase();
+  if (host !== "vimeo.com" && !host.endsWith(".vimeo.com")) return null;
+  return parsed.pathname.split("/").find((part) => /^\d+$/.test(part)) ?? null;
+};
+
+/**
  * Player URLs that set no cookie before the visitor plays. YouTube links are
  * read like everywhere else on the site (watch, share, short, Shorts and embed
  * links, with or without a time), so any of them opens the privacy player.
@@ -27,8 +48,8 @@ export const getEmbed = (url: string): Embed => {
   if (youTubeId) {
     return { url: youTubeEmbedUrl(youTubeId), provider: "YouTube" };
   }
-  if (url.includes("vimeo.com/")) {
-    const videoId = url.split("vimeo.com/")[1]?.split("?")[0];
+  const videoId = vimeoId(url);
+  if (videoId) {
     return {
       url: `https://player.vimeo.com/video/${videoId}?autoplay=1&dnt=1`,
       provider: "Vimeo",

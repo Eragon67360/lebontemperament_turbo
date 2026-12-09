@@ -77,11 +77,11 @@ assert.deepEqual(
   },
 );
 
-// Sharing a memory (#743): the form's insert runs with the visitor's own
-// session, which may insert but not read the table. So the row carries an id
-// chosen by the server, the insert never reads the row back (an insert that
-// returned the row would be refused as a whole), and that id is what the
-// route answers with.
+// Sharing a memory (#743): the row carries an id chosen by the server, the
+// insert never reads the row back (a client that may insert but not read
+// the table would have the whole insert refused), and that id is what the
+// route answers with. The route inserts with the service-role client, after
+// its own checks (lib/publicForms.test.ts).
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -100,7 +100,7 @@ function fakeClient(
           return {
             select() {
               throw new Error(
-                "the insert must not read the row back: the visitor's session has no SELECT policy on anniversary_memories",
+                "the insert must not read the row back: the id is chosen by the server",
               );
             },
             then<T>(

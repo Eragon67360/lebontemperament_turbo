@@ -2,8 +2,10 @@
 
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { PROGRAMME_FIRST_YEAR } from "@/lib/anniversaryProgramme";
+import { FORM_MAX_LENGTH } from "@/lib/formLengths";
 import type { FormConfig, Memory } from "@/types/anniversary";
 import { toast } from "@heroui/react";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { FILL_TIME_FIELD, HONEYPOT_FIELD } from "@repo/domain/utils/formAbuse";
 import { motion, useInView } from "motion/react";
 import Link from "next/link";
@@ -53,11 +55,10 @@ const MemorySharing = ({
     openedAt.current = performance.now();
   }, []);
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const isSubmitDisabled =
     formData.name.trim() === "" ||
     formData.email.trim() === "" ||
-    !emailRegex.test(formData.email) ||
+    !isValidEmail(formData.email) ||
     formData.message.trim() === "";
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -161,6 +162,7 @@ const MemorySharing = ({
                     name="name"
                     type="text"
                     autoComplete="name"
+                    maxLength={FORM_MAX_LENGTH.name}
                     required
                     disabled={isSubmitting}
                     value={formData.name}
@@ -177,6 +179,7 @@ const MemorySharing = ({
                     name="email"
                     type="email"
                     autoComplete="email"
+                    maxLength={FORM_MAX_LENGTH.email}
                     required
                     disabled={isSubmitting}
                     value={formData.email}
@@ -210,6 +213,7 @@ const MemorySharing = ({
                   id="memory-message"
                   name="message"
                   rows={4}
+                  maxLength={FORM_MAX_LENGTH.memoryMessage}
                   required
                   disabled={isSubmitting}
                   value={formData.message}

@@ -12,6 +12,8 @@
 //   SMS_GATEWAY_URL  optional, for a self-hosted server
 //     (default https://api.sms-gate.app/3rdparty/v1).
 
+import { fetchWithTimeout, SMS_TIMEOUT_MS } from "./fetchWithTimeout.ts";
+
 const DEFAULT_URL = "https://api.sms-gate.app/3rdparty/v1";
 
 // The passphrase is random and long, so the key-stretching rounds add little
@@ -120,7 +122,7 @@ export async function sendGatewaySms(
   );
   try {
     const message = await gatewayMessage(to, body, options, passphrase);
-    const res = await fetch(`${baseUrl}/messages`, {
+    const res = await fetchWithTimeout(SMS_TIMEOUT_MS, `${baseUrl}/messages`, {
       method: "POST",
       headers: {
         Authorization: "Basic " + btoa(`${username}:${password}`),

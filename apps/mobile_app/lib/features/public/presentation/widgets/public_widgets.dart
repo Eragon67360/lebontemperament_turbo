@@ -1,22 +1,16 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_fonts.dart';
+import '../../../../core/utils/safe_url.dart';
 import '../../../../core/widgets/stage.dart';
 import '../../../../data/models/concert.dart';
 
-/// Opens [url] outside the app (browser, mail, maps). Says so when nothing
-/// on the phone can open it.
+/// Opens [url] outside the app (browser, mail, phone). Says so when it is
+/// not a link the app opens or nothing on the phone can open it.
 Future<void> openExternal(BuildContext context, String url) async {
-  var opened = false;
-  try {
-    opened = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
-  } catch (_) {}
+  final opened = await safeLaunchUrl(url);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Impossible d’ouvrir le lien.')),

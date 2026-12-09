@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:logger/logger.dart';
 
 /// Decides whether the app draws Liquid Glass (#549).
 ///
@@ -51,7 +52,7 @@ class LiquidGlassSupport {
       _reduceTransparency.value =
           await _channel.invokeMethod<bool>('reduceTransparency') ?? false;
     } catch (e) {
-      debugPrint('Liquid Glass off: $e');
+      Logger().i('Liquid Glass off: ${e.runtimeType}');
       _platformSupported = false;
     }
     _update();

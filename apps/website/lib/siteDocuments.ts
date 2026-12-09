@@ -39,10 +39,13 @@ type Client = SupabaseClient<Database>;
 /**
  * Published collections and documents the caller may read (row-level
  * security decides: visitors get public documents, members everything).
- * Empty collections are left out.
+ * Empty collections are left out. `member` says whether the caller is a
+ * member: when the tables can't be read, the legacy lists stand in, with
+ * their members-only entries for members only.
  */
 export async function listDocumentCollections(
   supabase: Client,
+  { member }: { member: boolean },
 ): Promise<{ collections: ListedCollection[]; source: "table" | "legacy" }> {
   const [collectionsResult, documentsResult] = await Promise.all([
     supabase
@@ -62,7 +65,11 @@ export async function listDocumentCollections(
       "[siteDocuments] falling back to the legacy lists:",
       collectionsResult.error?.message ?? documentsResult.error?.message,
     );
-    return { collections: legacyCollections(), source: "legacy" };
+    const legacy = legacyCollections();
+    return {
+      collections: member ? legacy : publicCollections(legacy),
+      source: "legacy",
+    };
   }
 
   const collections = collectionsResult.data
@@ -83,6 +90,16 @@ export async function listDocumentCollections(
     .filter((collection) => collection.documents.length > 0);
 
   return { collections, source: "table" };
+}
+
+/** The collections with their public documents only, empty ones left out. */
+function publicCollections(collections: ListedCollection[]) {
+  return collections
+    .map((collection) => ({
+      ...collection,
+      documents: collection.documents.filter((d) => d.visibility === "public"),
+    }))
+    .filter((collection) => collection.documents.length > 0);
 }
 
 const storageKeys = new Set(manifest.files.map((file) => file.key));

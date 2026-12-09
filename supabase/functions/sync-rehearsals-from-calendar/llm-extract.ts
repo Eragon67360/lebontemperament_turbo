@@ -5,6 +5,7 @@ import {
   type LlmExtraction,
 } from "./types.ts";
 import { isAllDayEvent } from "./datetime.ts";
+import { fetchWithTimeout } from "../_shared/fetchWithTimeout.ts";
 import { applyPlaceRules, knownPlacesPrompt } from "./place-rules.ts";
 
 const OPENAI_CHAT_COMPLETIONS_URL =
@@ -140,74 +141,76 @@ async function callOpenAI(
   event: GoogleCalendarEvent,
   timeoutMs: number,
 ): Promise<unknown> {
-  const response = await fetch(OPENAI_CHAT_COMPLETIONS_URL, {
-    method: "POST",
-    // Covers the connection and the body read, so a stalled call cannot hang.
-    signal: AbortSignal.timeout(timeoutMs),
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0,
-      seed: 42,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt(event) },
-      ],
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "rehearsal_extraction",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              is_rehearsal: {
-                type: "boolean",
-                description:
-                  "true uniquement si l'événement est une répétition; false pour les concerts, réunions, sorties, etc.",
+  const response = await fetchWithTimeout(
+    timeoutMs,
+    OPENAI_CHAT_COMPLETIONS_URL,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0,
+        seed: 42,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt(event) },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "rehearsal_extraction",
+            strict: true,
+            schema: {
+              type: "object",
+              properties: {
+                is_rehearsal: {
+                  type: "boolean",
+                  description:
+                    "true uniquement si l'événement est une répétition; false pour les concerts, réunions, sorties, etc.",
+                },
+                name: {
+                  type: "string",
+                  description: "Intitulé court de la répétition en français",
+                },
+                place: {
+                  type: "string",
+                  description:
+                    "Lieu physique (ex: Église Saint-Pierre, Salle paroissiale)",
+                },
+                address: {
+                  type: "string",
+                  description:
+                    "Adresse postale complète pour la carte (numéro, rue, code postal, commune); chaîne vide si inconnue",
+                },
+                room: {
+                  type: "string",
+                  description:
+                    "Salle à l'intérieur du bâtiment (ex: Salle 12); chaîne vide s'il n'y en a pas",
+                },
+                group_type: {
+                  type: "string",
+                  enum: GROUP_TYPES,
+                },
               },
-              name: {
-                type: "string",
-                description: "Intitulé court de la répétition en français",
-              },
-              place: {
-                type: "string",
-                description:
-                  "Lieu physique (ex: Église Saint-Pierre, Salle paroissiale)",
-              },
-              address: {
-                type: "string",
-                description:
-                  "Adresse postale complète pour la carte (numéro, rue, code postal, commune); chaîne vide si inconnue",
-              },
-              room: {
-                type: "string",
-                description:
-                  "Salle à l'intérieur du bâtiment (ex: Salle 12); chaîne vide s'il n'y en a pas",
-              },
-              group_type: {
-                type: "string",
-                enum: GROUP_TYPES,
-              },
+              required: [
+                "is_rehearsal",
+                "name",
+                "place",
+                "address",
+                "room",
+                "group_type",
+              ],
+              additionalProperties: false,
             },
-            required: [
-              "is_rehearsal",
-              "name",
-              "place",
-              "address",
-              "room",
-              "group_type",
-            ],
-            additionalProperties: false,
           },
         },
-      },
-      max_tokens: 400,
-    }),
-  });
+        max_tokens: 400,
+      }),
+    },
+  );
 
   const body = (await response.json()) as ChatCompletionResponse;
   if (!response.ok) {

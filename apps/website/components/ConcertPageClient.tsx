@@ -54,11 +54,8 @@ const ConcertPageClient = ({
   );
 
   const articleText = `${project.text1 || ""} ${project.text2 || ""}`;
-  const wordCount = articleText
-    .replace(/<[^>]*>/g, "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+  // Words between tags and spaces; tags themselves are never counted.
+  const wordCount = articleText.split(/<[^>]*>|\s+/).filter(Boolean).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
 
   const shareUrl =

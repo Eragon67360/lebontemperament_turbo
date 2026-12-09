@@ -94,6 +94,35 @@ export function isAllowedAnniversaryFolder(folder: string): boolean {
 }
 
 /**
+ * Whether a stored Cloudinary public id names a file directly inside a folder
+ * `isAllowedFolder` accepts (« Site/anniversary/photos/<name> »). The routes
+ * that delete a row's asset check this first, so they only ever delete what
+ * the admin uploaded to that place. A URL, a bare name or an empty name is
+ * not accepted.
+ */
+export function isPublicIdInFolder(
+  publicId: unknown,
+  isAllowedFolder: (folder: string) => boolean,
+): boolean {
+  if (typeof publicId !== "string") return false;
+  const slash = publicId.lastIndexOf("/");
+  if (slash <= 0) return false;
+  const name = publicId.slice(slash + 1);
+  if (name === "" || name === "." || name === "..") return false;
+  return isAllowedFolder(publicId.slice(0, slash));
+}
+
+/** A project image uploaded by « Histoires de concerts » (Site/concerts/…). */
+export function isProjectImagePublicId(publicId: unknown): boolean {
+  return isPublicIdInFolder(publicId, isAllowedProjectImageFolder);
+}
+
+/** A file uploaded by the anniversary CMS (one of ANNIVERSARY_FOLDERS). */
+export function isAnniversaryPublicId(publicId: unknown): boolean {
+  return isPublicIdInFolder(publicId, isAllowedAnniversaryFolder);
+}
+
+/**
  * The folder to upload into: the default when none is given, the requested
  * one when the allowlist accepts it, otherwise null (refuse the upload).
  */

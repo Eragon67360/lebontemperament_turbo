@@ -1,7 +1,7 @@
 // Pushes to the phones a delivery recipient linked in the app (#593,
 // delivery_devices). A recipient without a linked phone simply gets nothing
 // here; the SMS stay as they were.
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   getAccessToken,
   readServiceAccount,
@@ -67,7 +67,13 @@ export async function pushToRecipient(
       const result = await sendToToken(sa, token, device.fcm_token, msg);
       if (result === "sent") sent++;
       if (result === "unregistered") {
-        await admin.from("delivery_devices").delete().eq("id", device.id);
+        const { error: dropError } = await admin
+          .from("delivery_devices")
+          .delete()
+          .eq("id", device.id);
+        if (dropError) {
+          console.error("delivery_devices delete failed:", dropError.message);
+        }
       }
     }
     return sent;

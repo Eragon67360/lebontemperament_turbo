@@ -1,7 +1,9 @@
 // app/api/files/[id]/route.ts
 import { FILE_COLUMNS } from "@/lib/columns";
-import { UpdateFileDTO } from "@/types/files";
+import { parsePatchBody, readJson } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
+import { databaseErrorResponse } from "@/utils/databaseErrors";
+import { filePatchSchema } from "@/utils/storageExplorer/apiSchemas";
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -18,19 +20,24 @@ export async function PATCH(
     );
   }
 
-  const supabase = await createClient();
-  const updates: UpdateFileDTO = await request.json();
+  // A new name or folder; nothing else.
+  const parsed = parsePatchBody(filePatchSchema, await readJson(request));
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status },
+    );
+  }
 
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("files")
-    .update(updates)
+    .update(parsed.data)
     .eq("id", id)
     .select(FILE_COLUMNS)
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return databaseErrorResponse(error, "Failed to update the file");
 
   return NextResponse.json(data);
 }
@@ -57,7 +64,7 @@ export async function DELETE(
     .single();
 
   if (fetchError) {
-    return NextResponse.json({ error: fetchError.message }, { status: 500 });
+    return databaseErrorResponse(fetchError, "Failed to delete the file");
   }
 
   // Delete from storage
@@ -66,15 +73,17 @@ export async function DELETE(
     .remove([file.storage_path]);
 
   if (storageError) {
-    return NextResponse.json({ error: storageError.message }, { status: 500 });
+    console.error("Failed to delete the stored file:", storageError);
+    return NextResponse.json(
+      { error: "Failed to delete the file" },
+      { status: 500 },
+    );
   }
 
   // Delete from database
   const { error } = await supabase.from("files").delete().eq("id", id);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return databaseErrorResponse(error, "Failed to delete the file");
 
   return NextResponse.json({ success: true });
 }

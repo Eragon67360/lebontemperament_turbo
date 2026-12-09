@@ -12,7 +12,11 @@ import { Label } from "@/components/ui/label";
 import { useResetOnChange } from "@/hooks/useResetOnChange";
 import { useInviteUsers } from "@/hooks/useUsers";
 import { InvitationProgress } from "@/types/user";
-import { firstIssueMessage, invitationEntrySchema } from "@/utils/formSchemas";
+import {
+  firstIssueMessage,
+  invitationEntrySchema,
+  MAX_INVITATIONS,
+} from "@/utils/formSchemas";
 import { normalizeName } from "@repo/domain/roster/normalize";
 import { Check, Plus, RefreshCw, Send, Upload, X } from "lucide-react";
 import Papa from "papaparse";
@@ -46,7 +50,6 @@ interface InviteUserDialogProps {
 }
 
 const emailSchema = invitationEntrySchema.shape.email;
-const MAX_INVITATIONS = 200;
 
 const emptyInvitation = (): InvitationEntry => ({
   email: "",

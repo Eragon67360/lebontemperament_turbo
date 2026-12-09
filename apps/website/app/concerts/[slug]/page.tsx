@@ -1,5 +1,6 @@
 import ConcertPageClient from "@/components/ConcertPageClient";
 import { JsonLd } from "@/components/JsonLd";
+import { isStorySlug } from "@/lib/storySlug";
 import { ConcertProject } from "@/types/projects";
 import { breadcrumbJsonLd, organizationRef } from "@/utils/seo";
 import { createPublicClient } from "@/utils/supabase/public";
@@ -55,6 +56,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  // A slug no story can have: 404 without a database read.
+  if (!isStorySlug(slug)) notFound();
 
   let dbProject: ProjectStory | null;
   try {
@@ -186,6 +189,7 @@ export default async function ConcertPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (!isStorySlug(slug)) notFound();
 
   let dbProject: ProjectStory | null;
   try {

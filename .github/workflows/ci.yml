@@ -56,6 +56,7 @@ jobs:
       website: ${{ github.event_name != 'pull_request' || steps.filter.outputs.website == 'true' }}
       admin: ${{ github.event_name != 'pull_request' || steps.filter.outputs.admin == 'true' }}
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
+      functions: ${{ github.event_name != 'pull_request' || steps.filter.outputs.functions == 'true' }}
       # The code each job checks, and the jobs that already passed on it.
       tree: ${{ steps.keys.outputs.tree }}
       mobile_key: ${{ steps.keys.outputs.mobile }}
@@ -84,7 +85,7 @@ jobs:
             const { TREE, MOBILE } = process.env;
             const keys = {
               lint: TREE, types: TREE, 'domain-tests': TREE, 'app-tests': TREE,
-              'build-website': TREE, 'build-admin': TREE,
+              'build-website': TREE, 'build-admin': TREE, deno: TREE,
               flutter: MOBILE, android: MOBILE, ios: MOBILE,
             };
             const passed = [];
@@ -128,6 +129,9 @@ jobs:
             mobile:
               - apps/mobile_app/**
               - .github/workflows/ci.yml
+            functions:
+              - supabase/functions/**
+              - .github/workflows/ci.yml
 
   lint:
     name: Lint
@@ -138,7 +142,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -162,7 +168,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -183,7 +191,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -204,7 +214,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -229,7 +241,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -256,7 +270,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -275,6 +291,38 @@ jobs:
           job: build-admin
           key: ${{ needs.changes.outputs.tree }}
 
+  # The edge functions (supabase/functions) are Deno code, outside the npm
+  # workspaces: nothing above type-checks or tests them.
+  deno:
+    name: Deno
+    needs: changes
+    if: needs.changes.outputs.functions == 'true' && !contains(fromJSON(needs.changes.outputs.passed || '[]'), 'deno')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: "2.9.6"
+      # --node-modules-dir=none: the repository's package.json is not for
+      # Deno, the functions name their own npm:/jsr: versions. --no-lock: no
+      # deno.lock is kept (the deploy does not read one).
+      - name: Type-check every function
+        run: deno check --node-modules-dir=none --no-lock supabase/functions/*/index.ts
+      # No network: a test that reaches a real service is a mistake.
+      - name: Test the functions
+        run: deno test --node-modules-dir=none --no-lock --allow-env --allow-net=none supabase/functions
+      - name: Record the pass
+        if: needs.changes.outputs.tree != ''
+        uses: ./.github/actions/record-pass
+        with:
+          job: deno
+          key: ${{ needs.changes.outputs.tree }}
+
   flutter:
     name: Flutter
     needs: changes
@@ -286,6 +334,8 @@ jobs:
         working-directory: apps/mobile_app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           # pubspec.yaml requires Flutter >=3.47 (#400); keep in
@@ -319,7 +369,9 @@ jobs:
         working-directory: apps/mobile_app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
@@ -328,7 +380,7 @@ jobs:
           flutter-version: "3.47.6"
           channel: stable
           cache: true
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/dev' }}
       - run: cp .env.example .env
@@ -339,7 +391,7 @@ jobs:
       - run: flutter build apk --release
       # The Play Store lanes install and load (no key here, nothing is sent).
       - name: Install fastlane
-        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1.329.0
+        uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         with:
           ruby-version: "3.3"
           bundler-cache: true
@@ -369,6 +421,8 @@ jobs:
         working-directory: apps/mobile_app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: "3.47.6"

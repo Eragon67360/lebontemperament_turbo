@@ -27,6 +27,10 @@ const adminURL =
 const loggedInCapture = process.env.CI
   ? ({ trace: "off", video: "off", screenshot: "off" } as const)
   : {};
+// A trace keeps every request with its headers, staging's basic-auth
+// credentials and the preview bypass header included: in CI the public
+// project records screenshots and videos, but no trace.
+const publicCapture = process.env.CI ? ({ trace: "off" } as const) : {};
 
 export default defineConfig({
   testDir: "./tests",
@@ -54,6 +58,7 @@ export default defineConfig({
         baseURL: websiteURL,
         extraHTTPHeaders: protectionHeaders,
         httpCredentials: basicAuthFor(websiteURL),
+        ...publicCapture,
       },
     },
     {
@@ -62,6 +67,9 @@ export default defineConfig({
       use: {
         baseURL: adminURL,
         storageState: ".auth/admin.json",
+        // Admins work in Paris time; the date pickers and the « today » the
+        // write tests pick must match the admin's Paris day.
+        timezoneId: "Europe/Paris",
         extraHTTPHeaders: protectionHeaders,
         httpCredentials: basicAuthFor(adminURL),
         ...loggedInCapture,

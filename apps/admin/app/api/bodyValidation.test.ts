@@ -4,6 +4,7 @@
 // order of the refusals: the caller first (anonymous 401, member 403, the
 // superadmin-only e-mail change), then the body, both before any database
 // client exists; and that a write carries the parsed body, never the raw one.
+import type { NextRequest } from "next/server";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
@@ -21,6 +22,8 @@ const state = {
   calls: [] as unknown[][],
   /** What each awaited query answers, in order. */
   results: [] as Result[],
+  /** Cloudinary files deleted: `[public id, options]`. */
+  destroyed: [] as unknown[][],
   client: () => fakeClient(),
 };
 (globalThis as { __routeTest?: typeof state }).__routeTest = state;
@@ -35,6 +38,8 @@ const STUBS: Record<string, string> = {
   "@/utils/revalidateWebsite":
     "export const REVALIDATE = { agenda: {} }; export const revalidateWebsiteAfterResponse = () => {};",
   "@/utils/events/documents": "export const removeEventFiles = async () => {};",
+  "@/lib/cloudinary":
+    "export const cloudinary = { uploader: { destroy: async (...args) => { globalThis.__routeTest.destroyed.push(args); return { result: 'ok' }; } } };",
 };
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -88,6 +93,14 @@ const rehearsal = await import("./rehearsals/[id]/route");
 const events = await import("./events/route");
 const users = await import("./users/route");
 const usersEmail = await import("./users/email/route");
+const projects = await import("./projects/route");
+const project = await import("./projects/[id]/route");
+const files = await import("./files/route");
+const file = await import("./files/[id]/route");
+const folders = await import("./folders/route");
+const folder = await import("./folders/[id]/route");
+const photos = await import("./anniversary/photos/route");
+const inviteUsers = await import("./invite-users/route");
 
 const ADMIN = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const ID = "6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
@@ -109,10 +122,11 @@ function reset(auth: Auth, results: Result[] = []) {
   state.clients = 0;
   state.calls = [];
   state.results = results;
+  state.destroyed = [];
 }
 
-function request(method: string, body: unknown) {
-  return new Request("http://admin.test/api", {
+function request(method: string, body: unknown, query = "") {
+  return new Request(`http://admin.test/api${query}`, {
     method,
     headers: { "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -125,21 +139,24 @@ async function answer(response: Response | undefined) {
   return { status: response.status, body: await response.json() };
 }
 
-/** Runs with console.error silenced (the routes log database errors). */
+/** Runs with console.error and console.warn silenced (the routes log). */
 async function quietly<T>(run: () => Promise<T>): Promise<T> {
-  const consoleError = console.error;
+  const { error, warn } = console;
   console.error = () => {};
+  console.warn = () => {};
   try {
     return await run();
   } finally {
-    console.error = consoleError;
+    console.error = error;
+    console.warn = warn;
   }
 }
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 type Handler = (request: Request) => Promise<Response | undefined>;
-const HANDLERS: [string, string, Handler][] = [
+/** Method, path, handler, and the query string the route reads, if any. */
+const HANDLERS: [string, string, Handler, string?][] = [
   ["POST", "/api/cas", cas.POST],
   ["PATCH", "/api/cas", cas.PATCH],
   ["DELETE", "/api/cas", cas.DELETE],
@@ -155,15 +172,23 @@ const HANDLERS: [string, string, Handler][] = [
   ["POST", "/api/users", users.POST],
   ["PATCH", "/api/users", users.PATCH],
   ["PATCH", "/api/users/email", usersEmail.PATCH],
+  ["POST", "/api/projects", projects.POST],
+  ["PUT", "/api/projects", projects.PUT, `?id=${ID}`],
+  ["PUT", "/api/projects/[id]", (r) => project.PUT(r, params(ID))],
+  ["POST", "/api/files", files.POST],
+  ["PATCH", "/api/files/[id]", (r) => file.PATCH(r, params(ID))],
+  ["POST", "/api/folders", folders.POST],
+  ["PATCH", "/api/folders/[id]", (r) => folder.PATCH(r, params(ID))],
+  ["POST", "/api/invite-users", (r) => inviteUsers.POST(r as NextRequest)],
 ];
 
-for (const [method, path, handler] of HANDLERS) {
+for (const [method, path, handler, query] of HANDLERS) {
   const label = `${method} ${path}`;
 
   // Anonymous and member: refused before the body is read.
   for (const caller of [ANONYMOUS, MEMBER]) {
     reset(caller);
-    const sent = request(method, { created_by: ADMIN });
+    const sent = request(method, { created_by: ADMIN }, query);
     assert.deepEqual(
       await answer(await handler(sent)),
       { status: caller.status, body: { error: caller.error } },
@@ -178,7 +203,9 @@ for (const [method, path, handler] of HANDLERS) {
   const signedIn = path === "/api/users/email" ? superadmin : admin;
   reset(signedIn);
   assert.deepEqual(
-    await answer(await handler(request(method, { created_at: "2026-01-01" }))),
+    await answer(
+      await handler(request(method, { created_at: "2026-01-01" }, query)),
+    ),
     { status: 400, body: { error: "Champs non modifiables : created_at" } },
     `${label}: unknown column`,
   );
@@ -186,7 +213,7 @@ for (const [method, path, handler] of HANDLERS) {
 
   reset(signedIn);
   assert.deepEqual(
-    await answer(await handler(request(method, "{"))),
+    await answer(await handler(request(method, "{", query))),
     { status: 400, body: { error: "Corps de requête invalide" } },
     `${label}: not JSON`,
   );
@@ -524,6 +551,233 @@ for (const [method, path, handler] of HANDLERS) {
       answer(await events.POST(request("POST", event))),
     ),
     { status: 400, body: { error: "Valeurs refusées par la base de données" } },
+  );
+}
+
+// --- Invitations: a list, at most MAX_INVITATIONS, within the time limit ---
+{
+  assert.equal(inviteUsers.maxDuration, 300);
+  reset(admin);
+  assert.deepEqual(
+    await answer(
+      await inviteUsers.POST(
+        request("POST", { invitations: [] }) as NextRequest,
+      ),
+    ),
+    { status: 400, body: { error: "Champs non modifiables : invitations" } },
+  );
+  reset(admin);
+  assert.deepEqual(
+    await answer(await inviteUsers.POST(request("POST", {}) as NextRequest)),
+    { status: 400, body: { error: "Champs invalides : emails" } },
+  );
+  assert.equal(state.clients, 0);
+}
+
+// --- Concert stories (« Histoires de concerts ») ---
+{
+  const PROGRAM = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e";
+  const story = {
+    name: "Concert de Noël",
+    sub_name: null,
+    slug: "concert-de-noel-2026",
+    date: "2026-12-20",
+    author_name: null,
+    explanation: "Un concert",
+    text1: null,
+    text2: null,
+    banniere_photographer_name: "Prénom NOM",
+    banniere_photographer_url: "https://www.example.com",
+    image2_photographer_name: null,
+    image2_photographer_url: null,
+    image3_photographer_name: null,
+    image3_photographer_url: null,
+    banniere: "Site/concerts/concert-de-noel-2026/a1b2c3",
+    display_order: 4,
+  };
+
+  // What the dialog sends is written as sent.
+  reset(admin, [{ data: { id: ID }, error: null }]);
+  assert.equal((await projects.POST(request("POST", story))).status, 200);
+  assert.deepEqual(state.calls.slice(0, 2), [
+    ["from", "projects"],
+    ["insert", story],
+  ]);
+
+  // The reorder sends one column.
+  reset(admin, [{ data: { id: ID }, error: null }]);
+  await project.PUT(request("PUT", { display_order: 2 }), params(ID));
+  assert.deepEqual(state.calls.slice(0, 3), [
+    ["from", "projects"],
+    ["update", { display_order: 2 }],
+    ["eq", "id", ID],
+  ]);
+
+  // An empty image, a credit link with another scheme, a missing slug:
+  // refused by field name, before any client.
+  for (const [body, field] of [
+    [{ ...story, image: "" }, "image"],
+    [
+      { ...story, banniere_photographer_url: "data:text/plain,x" },
+      "banniere_photographer_url",
+    ],
+    [{ ...story, slug: undefined }, "slug"],
+  ] as const) {
+    reset(admin);
+    assert.deepEqual(
+      await answer(await projects.POST(request("POST", body))),
+      { status: 400, body: { error: `Champs invalides : ${field}` } },
+      field,
+    );
+    assert.equal(state.clients, 0);
+  }
+  reset(admin);
+  assert.deepEqual(
+    await answer(
+      await project.PUT(request("PUT", { press_articles: [] }), params(ID)),
+    ),
+    { status: 400, body: { error: "Champs non modifiables : press_articles" } },
+  );
+
+  // A slug already taken: the database's refusal in French.
+  reset(admin, [
+    {
+      data: null,
+      error: { code: "23505", message: "duplicate key projects_slug_key" },
+    },
+  ]);
+  assert.deepEqual(
+    await quietly(async () =>
+      answer(await projects.POST(request("POST", story))),
+    ),
+    { status: 409, body: { error: "Cet élément existe déjà" } },
+  );
+
+  // Deleting a story deletes its own uploads only; the row goes either way.
+  reset(admin, [
+    {
+      data: {
+        image: "Site/home/concerts/voyage_operas",
+        banniere: "Site/concerts/concert-de-noel-2026/a1b2c3",
+        image2: "Site/gallery/d4e5f6",
+        image3: null,
+      },
+      error: null,
+    },
+    { data: null, error: null },
+  ]);
+  const deleted = await quietly(async () =>
+    answer(await project.DELETE(request("DELETE", null), params(ID))),
+  );
+  assert.deepEqual(deleted, { status: 200, body: { success: true } });
+  assert.deepEqual(state.destroyed, [
+    ["Site/concerts/concert-de-noel-2026/a1b2c3", { resource_type: "image" }],
+  ]);
+  assert.deepEqual(state.calls.slice(-3), [
+    ["from", "projects"],
+    ["delete"],
+    ["eq", "id", ID],
+  ]);
+
+  // A campaign photo: its file goes only when it is in a campaign folder.
+  reset(admin, [
+    { data: { image_url: "Site/gallery/d4e5f6" }, error: null },
+    { data: null, error: null },
+  ]);
+  const photo = await quietly(async () =>
+    answer(await photos.DELETE(request("DELETE", null, `?id=${ID}`))),
+  );
+  assert.deepEqual(photo, { status: 200, body: { success: true } });
+  assert.deepEqual(state.destroyed, []);
+  reset(admin, [
+    { data: { image_url: "Site/anniversary/photos/d4e5f6" }, error: null },
+    { data: null, error: null },
+  ]);
+  await quietly(async () =>
+    photos.DELETE(request("DELETE", null, `?id=${ID}`)),
+  );
+  assert.deepEqual(state.destroyed, [
+    ["Site/anniversary/photos/d4e5f6", { resource_type: "image" }],
+  ]);
+
+  // --- Work files and folders (old Storage explorer) ---
+  const upload = {
+    name: "Partition.pdf",
+    original_name: "Partition.pdf",
+    size: 1024,
+    mime_type: "application/pdf",
+    storage_path: `${PROGRAM}/${ID}/1700000000000_Partition.pdf`,
+    program_id: PROGRAM,
+    group_id: ID,
+  };
+  reset(admin, [{ data: { id: ID }, error: null }]);
+  assert.equal((await files.POST(request("POST", upload))).status, 200);
+  assert.deepEqual(state.calls.slice(0, 2), [
+    ["from", "files"],
+    ["insert", [{ ...upload, uploaded_by: ADMIN }]],
+  ]);
+
+  // The recorded path must be this program and group's upload path.
+  for (const storage_path of [
+    `${PROGRAM}/${ADMIN}/1700000000000_Partition.pdf`,
+    `${PROGRAM}/${ID}/sub/1700000000000_Partition.pdf`,
+    "avatars/other.pdf",
+  ]) {
+    reset(admin);
+    assert.deepEqual(
+      await answer(
+        await files.POST(request("POST", { ...upload, storage_path })),
+      ),
+      { status: 400, body: { error: "Champs invalides : storage_path" } },
+      storage_path,
+    );
+    assert.equal(state.clients, 0);
+  }
+  reset(admin);
+  assert.deepEqual(
+    await answer(
+      await files.POST(request("POST", { ...upload, uploaded_by: ID })),
+    ),
+    { status: 400, body: { error: "Champs non modifiables : uploaded_by" } },
+  );
+
+  // A database failure answers in French, never with its own message.
+  reset(admin, [
+    { data: null, error: { message: "relation files: permission denied" } },
+  ]);
+  assert.deepEqual(
+    await quietly(async () =>
+      answer(await files.POST(request("POST", upload))),
+    ),
+    { status: 500, body: { error: "Failed to save the file" } },
+  );
+
+  reset(admin, [
+    { data: { path: "Saison 2026" }, error: null },
+    { data: { id: ID }, error: null },
+  ]);
+  await folders.POST(
+    request("POST", {
+      name: "Alto",
+      program_id: PROGRAM,
+      group_id: ID,
+      parent_folder_id: ADMIN,
+    }),
+  );
+  assert.deepEqual(
+    state.calls.find(([method]) => method === "insert"),
+    [
+      "insert",
+      [
+        {
+          name: "Alto",
+          program_id: PROGRAM,
+          group_id: ID,
+          parent_folder_id: ADMIN,
+          path: "Saison 2026/Alto",
+        },
+      ],
+    ],
   );
 }
 

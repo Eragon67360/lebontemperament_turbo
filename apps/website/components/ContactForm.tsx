@@ -1,5 +1,6 @@
 "use client";
 import { cloudinaryLoader } from "@/lib/cloudinaryImage";
+import { FORM_MAX_LENGTH } from "@/lib/formLengths";
 import { ContactFormProps } from "@/types/contactFormData";
 import {
   Button,
@@ -11,6 +12,7 @@ import {
   TextField,
   toast,
 } from "@heroui/react";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { FILL_TIME_FIELD, HONEYPOT_FIELD } from "@repo/domain/utils/formAbuse";
 import Image from "next/image";
 import Link from "next/link";
@@ -37,11 +39,6 @@ const ContactForm = () => {
   useEffect(() => {
     openedAt.current = performance.now();
   }, []);
-
-  // Validate email format
-  const isValidEmail = (email: string) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  };
 
   // Validate form fields
   const validateField = useCallback(
@@ -173,6 +170,7 @@ const ContactForm = () => {
                 <Label>Nom de famille</Label>
                 <Input
                   type="text"
+                  maxLength={FORM_MAX_LENGTH.name}
                   value={formData.lastName}
                   onChange={(e) =>
                     handleFieldChange("lastName", e.target.value)
@@ -189,6 +187,7 @@ const ContactForm = () => {
                 <Label>Prénom</Label>
                 <Input
                   type="text"
+                  maxLength={FORM_MAX_LENGTH.name}
                   value={formData.firstName}
                   onChange={(e) =>
                     handleFieldChange("firstName", e.target.value)
@@ -212,6 +211,7 @@ const ContactForm = () => {
             >
               <Label>Email</Label>
               <Input
+                maxLength={FORM_MAX_LENGTH.email}
                 value={formData.email}
                 onChange={(e) => handleFieldChange("email", e.target.value)}
                 onBlur={() => handleFieldBlur("email", formData.email)}
@@ -224,6 +224,7 @@ const ContactForm = () => {
               <Label>Sujet</Label>
               <Input
                 type="text"
+                maxLength={FORM_MAX_LENGTH.subject}
                 value={formData.subject}
                 onChange={(e) => handleFieldChange("subject", e.target.value)}
               />
@@ -232,6 +233,7 @@ const ContactForm = () => {
             <TextField name="message" isRequired isInvalid={!!errors.message}>
               <Label>Message</Label>
               <TextArea
+                maxLength={FORM_MAX_LENGTH.message}
                 value={formData.message}
                 rows={6}
                 onChange={(e) => handleFieldChange("message", e.target.value)}

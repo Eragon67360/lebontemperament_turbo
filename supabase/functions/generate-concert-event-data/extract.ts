@@ -4,6 +4,7 @@
 // checks below drop what it got wrong anyway (a malformed postal code, a
 // negative price, a price on a free concert).
 import { z } from "npm:zod@3.25.76";
+import { fetchWithTimeout } from "../_shared/fetchWithTimeout.ts";
 
 const OPENAI_CHAT_COMPLETIONS_URL =
   "https://api.openai.com/v1/chat/completions";
@@ -251,15 +252,18 @@ async function callOpenAI(
   body: Record<string, unknown>,
   timeoutMs: number,
 ): Promise<unknown> {
-  const response = await fetch(OPENAI_CHAT_COMPLETIONS_URL, {
-    method: "POST",
-    signal: AbortSignal.timeout(timeoutMs),
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
+  const response = await fetchWithTimeout(
+    timeoutMs,
+    OPENAI_CHAT_COMPLETIONS_URL,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
     },
-    body: JSON.stringify(body),
-  });
+  );
   const payload = (await response.json()) as ChatCompletionResponse;
   if (!response.ok) {
     throw new OpenAiError(

@@ -3,10 +3,14 @@ import {
   pendingMemoryRow,
 } from "@/lib/anniversaryMemories";
 import { errorCodes } from "@/lib/errorCodes";
+import { getPublicFeatureFlags } from "@/lib/featureFlags";
+import { FORM_MAX_LENGTH, isTooLong } from "@/lib/formLengths";
 import { isFormRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/formRateLimit";
 import { createMailer } from "@/lib/mail";
 import { getContactEmail } from "@/lib/siteSettings";
-import { createClient } from "@/utils/supabase/server";
+import { checkAdminAuth } from "@/utils/auth";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { detectFormAbuse } from "@repo/domain/utils/formAbuse";
 import { escapeHtml, escapeHtmlWithBreaks } from "@repo/domain/utils/html";
 import { NextResponse } from "next/server";
@@ -219,8 +223,23 @@ const adminNotificationEmailTemplate = (
 </html>
 `;
 
+/**
+ * POST /api/anniversary/submit-memory — the form on `/40-ans`. Open while the
+ * anniversary flag is on, as the page is (admins may use it while it is
+ * off, as they may preview the page). The memory is stored pending, with
+ * the service-role client once every check has passed: visitors don't
+ * write the table themselves.
+ */
 export async function POST(request: Request) {
   try {
+    const { anniversary: isEnabled } = await getPublicFeatureFlags();
+    if (!isEnabled) {
+      const { isAdmin } = await checkAdminAuth();
+      if (!isAdmin) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+    }
+
     const body = await request.json();
     const { name, email, message, year } = body;
 
@@ -236,17 +255,37 @@ export async function POST(request: Request) {
       });
     }
 
-    // Validate required fields (email is mandatory)
-    if (!name || !email || !message) {
+    // Lengths first (FORM_MAX_LENGTH): nothing longer is tested, counted,
+    // stored or sent.
+    if (
+      isTooLong(name, FORM_MAX_LENGTH.name) ||
+      isTooLong(email, FORM_MAX_LENGTH.email) ||
+      isTooLong(message, FORM_MAX_LENGTH.memoryMessage)
+    ) {
+      return NextResponse.json(
+        { error: "Name, email or message too long" },
+        { status: 400 },
+      );
+    }
+
+    // Required fields, as text (email is mandatory): the e-mail is known to
+    // be a string before the pattern below tests it.
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof message !== "string" ||
+      !name.trim() ||
+      !email ||
+      !message.trim()
+    ) {
       return NextResponse.json(
         { error: "Name, email, and message are required" },
         { status: 400 },
       );
     }
 
-    // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    // Basic email validation (linear-time check, length capped)
+    if (!isValidEmail(email)) {
       return NextResponse.json(
         { error: "Invalid email format" },
         { status: 400 },
@@ -261,12 +300,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = await createClient();
-
-    // The memory starts pending (admin approval). Its id is chosen here and
-    // nothing is read back: the visitor's session may only insert.
+    // The memory starts pending (admin approval), with the columns
+    // pendingMemoryRow sets and nothing else; its id is chosen here.
     const memory = pendingMemoryRow({ name, email, message, year });
-    const { error } = await insertPendingMemory(supabase, memory);
+    const { error } = await insertPendingMemory(createAdminClient(), memory);
 
     if (error) {
       console.error("Error submitting memory:", errorCodes(error));

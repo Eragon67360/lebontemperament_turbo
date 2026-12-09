@@ -156,8 +156,10 @@ const Hero: React.FC<HeroProps> = ({
             <m.p
               className={`mx-auto max-w-2xl text-lg leading-relaxed md:text-xl ${descriptionClass}`}
               variants={textVariants}
-              dangerouslySetInnerHTML={{ __html: description as string }}
-            ></m.p>
+            >
+              {/* Plain text, as everywhere else this field is shown. */}
+              {description}
+            </m.p>
           )}
         </m.div>
       </div>

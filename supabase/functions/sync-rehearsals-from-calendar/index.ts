@@ -1,5 +1,7 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "npm:@supabase/supabase-js@2.120.0";
 
 import { chunk, mapSettledWithConcurrency } from "./concurrency.ts";
 import {
@@ -8,6 +10,7 @@ import {
   isAllDayEvent,
   rehearsalHasEnded,
 } from "./datetime.ts";
+import { massDeleteReason } from "./delete-guard.ts";
 import { fetchCalendarEvents, patchEventLocations } from "./google-calendar.ts";
 import { extractRehearsalFields } from "./llm-extract.ts";
 import {
@@ -28,6 +31,7 @@ import type {
   SyncMode,
   SyncStats,
 } from "./types.ts";
+import { safeEqual } from "../_shared/caller-auth.ts";
 import { requireServiceKey } from "../_shared/supabase-keys.ts";
 
 const EXTRACT_CONCURRENCY = 4;
@@ -70,6 +74,11 @@ function getMode(req: Request): SyncMode {
 /** `?silence=1`: no push at all, for a one-off backfill (needs the secret). */
 function wantsSilence(req: Request): boolean {
   return new URL(req.url).searchParams.get("silence") === "1";
+}
+
+/** `?allow_mass_delete=1`: one manual run past delete-guard.ts (needs the secret). */
+function wantsMassDelete(req: Request): boolean {
+  return new URL(req.url).searchParams.get("allow_mass_delete") === "1";
 }
 
 /**
@@ -145,7 +154,7 @@ function hasGoogleUpdate(
 }
 
 async function insertSyncLog(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   mode: SyncMode,
 ): Promise<string | null> {
   if (mode === "dry-run") return null;
@@ -165,7 +174,7 @@ async function insertSyncLog(
 }
 
 async function finalizeSyncLog(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   logId: string | null,
   stats: SyncStats,
   status: "success" | "partial" | "failed",
@@ -192,7 +201,7 @@ async function finalizeSyncLog(
 }
 
 async function hasSuccessfulRealRun(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
 ): Promise<boolean> {
   const { data, error } = await supabase
     .from("rehearsal_sync_logs")
@@ -237,7 +246,7 @@ function responsePayload(
   };
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -248,7 +257,7 @@ serve(async (req) => {
 
   let mode: SyncMode = "cron";
   let logId: string | null = null;
-  let supabase: ReturnType<typeof createClient> | null = null;
+  let supabase: SupabaseClient | null = null;
   const stats: SyncStats = {
     fetched: 0,
     created: 0,
@@ -258,6 +267,18 @@ serve(async (req) => {
     errors: [],
   };
 
+  // The caller first: nothing is read from the request, and nothing about
+  // the configuration is said, before the secret matches.
+  const syncSecret = Deno.env.get("SYNC_CRON_SECRET");
+  if (!syncSecret) {
+    console.error("SYNC_CRON_SECRET is not set");
+    return jsonResponse({ ok: false, error: "Server misconfigured" }, 500);
+  }
+  if (!safeEqual(req.headers.get("x-sync-secret") ?? "", syncSecret)) {
+    log("unauthorized");
+    return jsonResponse({ ok: false, error: "Unauthorized" }, 401);
+  }
+
   try {
     mode = getMode(req);
     const writeback = getWriteback(req, mode);
@@ -266,12 +287,6 @@ serve(async (req) => {
       method: req.method,
       writeback: writeback.kind,
     });
-
-    const syncSecret = requireEnv("SYNC_CRON_SECRET");
-    if (req.headers.get("x-sync-secret") !== syncSecret) {
-      log("unauthorized", { mode });
-      return jsonResponse({ ok: false, error: "Unauthorized" }, 401);
-    }
 
     supabase = createClient(requireEnv("SUPABASE_URL"), requireServiceKey());
 
@@ -552,11 +567,30 @@ serve(async (req) => {
     const missingFromCalendar = dbSynced.filter(
       (row) => row.event_id && !googleEventIds.has(row.event_id),
     );
-    const removedFromCalendarIds = missingFromCalendar
+    const missingNotEndedIds = missingFromCalendar
       .filter((row) => !rehearsalHasEnded(row, now))
       .map((row) => row.id);
-    const keptEnded =
-      missingFromCalendar.length - removedFromCalendarIds.length;
+    const keptEnded = missingFromCalendar.length - missingNotEndedIds.length;
+
+    // An answer from Google that would remove most of the future rehearsals
+    // is not trusted (delete-guard.ts): those deletions wait for a look.
+    const guardReason = wantsMassDelete(req)
+      ? null
+      : massDeleteReason({
+          fetchedEvents: googleEvents.length,
+          removedFromCalendar: missingNotEndedIds.length,
+          futureSynced: dbSynced.filter((row) => !rehearsalHasEnded(row, now))
+            .length,
+        });
+    if (guardReason) {
+      stats.errors.push({ phase: "delete_guard", message: guardReason });
+      log("deletes_skipped", {
+        mode,
+        reason: guardReason,
+        not_deleted: missingNotEndedIds.length,
+      });
+    }
+    const removedFromCalendarIds = guardReason ? [] : missingNotEndedIds;
 
     const deleteIds = [
       ...new Set([...removedFromCalendarIds, ...reclassifiedDeleteIds]),
@@ -567,6 +601,7 @@ serve(async (req) => {
       deletes: deleteIds.length,
       deletes_removed_from_calendar: removedFromCalendarIds.length,
       deletes_reclassified_non_rehearsal: reclassifiedDeleteIds.length,
+      deletes_skipped_by_guard: guardReason ? missingNotEndedIds.length : 0,
       kept_ended_today: keptEnded,
       skipped_total: stats.skipped,
       skipped_cancelled: skippedCancelled,

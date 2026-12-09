@@ -1,5 +1,6 @@
 "use client";
 import { Button, FieldError, Input, Label, TextField } from "@heroui/react";
+import { isValidEmail } from "@repo/domain/utils/email";
 import { NEWSLETTER_HONEYPOT_FIELD } from "@repo/domain/utils/newsletter";
 import Link from "next/link";
 import React, { useState } from "react";
@@ -19,12 +20,6 @@ const Subscribe = () => {
   const description_success =
     "Nous vous enverrons de façon ponctuelle les événements (concerts, tournées d'été...) associés à notre chorale !" as string;
 
-  // Email validation regex
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
-
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setEmail(value);
@@ -35,7 +30,7 @@ const Subscribe = () => {
     }
 
     // Validate email format in real-time (only if user has typed something)
-    if (value.trim() && !validateEmail(value.trim())) {
+    if (value.trim() && !isValidEmail(value.trim())) {
       setEmailError("Veuillez entrer une adresse email valide");
     } else {
       setEmailError("");
@@ -53,7 +48,7 @@ const Subscribe = () => {
     }
 
     // Validate email format
-    if (!validateEmail(trimmedEmail)) {
+    if (!isValidEmail(trimmedEmail)) {
       setEmailError("Veuillez entrer une adresse email valide");
       toast.danger("Format d'email invalide. Exemple: nom@exemple.com");
       return;

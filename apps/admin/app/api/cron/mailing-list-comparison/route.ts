@@ -5,11 +5,12 @@
 // `mailing_list_comparisons`; check-ops-alerts pushes the superadmins when a
 // list has differences, when the comparison fails, or when it stops running.
 //
-// When CRON_SECRET is set, the workflow sends it as a bearer token and
-// nothing else gets in. Either way a list is compared at most once every 6 days by this
-// route, and the answer carries counts of lists only, so a stray call can
-// neither read anything nor run it in a loop. Outside production it compares
-// nothing (utils/memberLists.ts).
+// The workflow sends CRON_SECRET as a bearer token and nothing else gets in;
+// a deployment without CRON_SECRET refuses every call (401). A list is
+// compared at most once every 6 days by this route, and the answer carries
+// counts of lists only. Outside production it compares nothing
+// (utils/memberLists.ts).
+import { hasCronSecret } from "@/utils/cronSecret";
 import { runMailingListComparison } from "@/utils/mailing-list/run";
 import {
   GROUPS_PRODUCTION_ONLY_MESSAGE,
@@ -18,23 +19,19 @@ import {
 } from "@/utils/memberLists";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 
 export const maxDuration = 60;
 
 /** A list compared by the cron less than this long ago is skipped. */
 const MIN_INTERVAL_MS = 6 * 24 * 60 * 60 * 1000;
 
-function hasCronSecret(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
-  const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
 export async function POST(request: Request) {
-  if (!hasCronSecret(request)) {
+  if (
+    !hasCronSecret(
+      request.headers.get("authorization"),
+      process.env.CRON_SECRET,
+    )
+  ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!memberListsAvailable()) {

@@ -1,4 +1,4 @@
-import { cloudinary } from "@/lib/cloudinary";
+import { destroyUploadedAsset } from "@/lib/cloudinaryAssets";
 import { ANNIVERSARY_PHOTO_COLUMNS } from "@/lib/columns";
 import {
   parsePatchBody,
@@ -7,6 +7,7 @@ import {
 } from "@/utils/anniversary/patchSchemas";
 import { checkAuthorization } from "@/utils/auth";
 import { createClient } from "@/utils/supabase/server";
+import { isAnniversaryPublicId } from "@/utils/uploads";
 import { NextResponse } from "next/server";
 
 // GET - Fetch all photos
@@ -160,18 +161,11 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Delete from Cloudinary if image_url exists
-    if (photoRecord?.image_url) {
-      try {
-        await cloudinary.uploader.destroy(photoRecord.image_url, {
-          resource_type: "image",
-        });
-        console.log("Deleted image from Cloudinary:", photoRecord.image_url);
-      } catch (cloudinaryError) {
-        console.error("Error deleting from Cloudinary:", cloudinaryError);
-        // Continue with database deletion even if Cloudinary fails
-      }
-    }
+    // Its file goes too, when it is one the campaign screens uploaded.
+    await destroyUploadedAsset(photoRecord?.image_url, {
+      resourceType: "image",
+      isOwn: isAnniversaryPublicId,
+    });
 
     // Delete from database
     const { error } = await supabase

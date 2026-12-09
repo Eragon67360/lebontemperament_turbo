@@ -5,6 +5,9 @@ import {
   anniversaryKind,
   isAllowedAnniversaryFolder,
   isAllowedProjectImageFolder,
+  isAnniversaryPublicId,
+  isProjectImagePublicId,
+  isPublicIdInFolder,
   isUuid,
   MB,
   PROJECT_IMAGE_DEFAULT_FOLDER,
@@ -185,6 +188,54 @@ assert.equal(anniversary("Site/anniversary/photos/../../x"), null);
 assert.equal(anniversary("Site/anniversary/other"), null);
 assert.equal(anniversary("Site/concerts"), null);
 assert.equal(anniversary("samples"), null);
+
+// --- Which stored public ids a delete may remove ---
+// Directly inside a folder the screen uploads to, nothing else.
+for (const id of [
+  "Site/concerts/king-arthur/a1b2c3",
+  "Site/concerts/bannieres/voyage_en_operas",
+  "Site/concerts/a1b2c3",
+]) {
+  assert.equal(isProjectImagePublicId(id), true, id);
+}
+for (const id of [
+  "Site/home/concerts/voyage_operas",
+  "Site/anniversary/photos/a1b2c3",
+  "Site/concerts/a/b/c",
+  "Site/concerts/../gallery/a1b2c3",
+  "Site/concerts/",
+  "Site/concerts",
+  "/Site/concerts/a1b2c3",
+  "https://res.cloudinary.com/demo/image/upload/Site/concerts/a1b2c3",
+  "a1b2c3",
+  "",
+  null,
+  42,
+]) {
+  assert.equal(isProjectImagePublicId(id), false, String(id));
+}
+for (const folder of ANNIVERSARY_FOLDERS) {
+  assert.equal(isAnniversaryPublicId(`${folder}/a1b2c3.pdf`), true, folder);
+}
+for (const id of [
+  "Site/anniversary/other/a1b2c3",
+  "Site/anniversary/photos/../../gallery/a1b2c3",
+  "Site/anniversary/photos/",
+  "Site/anniversary/photos/..",
+  "Site/concerts/king-arthur/a1b2c3",
+  "samples/sheep",
+  "https://res.cloudinary.com/demo/image/upload/Site/anniversary/photos/a",
+]) {
+  assert.equal(isAnniversaryPublicId(id), false, id);
+}
+assert.equal(
+  isPublicIdInFolder("x/y", (folder) => folder === "x"),
+  true,
+);
+assert.equal(
+  isPublicIdInFolder("/y", (folder) => folder === ""),
+  false,
+);
 
 // --- Anniversary resource types ---
 assert.equal(anniversaryKind("image", "image/png"), "image");

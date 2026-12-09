@@ -10,7 +10,7 @@
 // which forward the signed-in admin's session once the concert is saved, and
 // internal calls with `x-internal-secret`. The OpenAI key is the project's
 // existing function secret OPENAI_API_KEY (shared with the rehearsal sync).
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 import { requireInternalSecretOrAdmin } from "../_shared/caller-auth.ts";
 import { extractEventData, type ConcertInput } from "./extract.ts";
