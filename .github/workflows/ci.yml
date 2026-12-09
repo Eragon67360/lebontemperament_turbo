@@ -438,7 +438,11 @@ jobs:
       # asks « when in use »; the Podfile compiles geolocator's request out.
       - name: No « Always » location request in the app
         run: |
-          found=$(grep -rl requestAlwaysAuthorization build/ios/iphoneos/Runner.app || true)
+          app=build/ios/iphoneos/Runner.app
+          # Control: geolocator's « when in use » request must be visible, or
+          # this search can't see selector names and would pass for nothing.
+          grep -rlq requestWhenInUseAuthorization "$app"
+          found=$(grep -rl requestAlwaysAuthorization "$app" || true)
           if [ -n "$found" ]; then
             echo "::error::requestAlwaysAuthorization is still referenced by:"
             echo "$found"
