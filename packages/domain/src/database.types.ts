@@ -50,6 +50,7 @@ export type Database = {
           type: Database["public"]["Enums"]["activity_type"];
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -94,6 +95,7 @@ export type Database = {
           updated_at: string | null;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           description: string;
@@ -136,6 +138,7 @@ export type Database = {
           updated_at: string | null;
           year: number | null;
         };
+        ComputedFields: never;
         Insert: {
           audio_url: string;
           created_at?: string | null;
@@ -179,6 +182,7 @@ export type Database = {
           updated_at: string | null;
           year_label: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           email_label?: string | null;
@@ -222,6 +226,7 @@ export type Database = {
           skip_button_text: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           cta_target_section?: string | null;
@@ -259,6 +264,7 @@ export type Database = {
           number: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           display_order?: number;
@@ -293,6 +299,7 @@ export type Database = {
           updated_at: string | null;
           year: number | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           email?: string | null;
@@ -329,6 +336,7 @@ export type Database = {
           title: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           description: string;
@@ -366,6 +374,7 @@ export type Database = {
           updated_at: string | null;
           year: number | null;
         };
+        ComputedFields: never;
         Insert: {
           category: string;
           created_at?: string | null;
@@ -404,6 +413,7 @@ export type Database = {
           updated_at: string | null;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           description: string;
@@ -442,6 +452,7 @@ export type Database = {
           video_url: string | null;
           year: number | null;
         };
+        ComputedFields: never;
         Insert: {
           category: string;
           created_at?: string | null;
@@ -480,6 +491,7 @@ export type Database = {
           receiver_id: string | null;
           sender_id: string;
         };
+        ComputedFields: never;
         Insert: {
           bug_report_id: string;
           created_at?: string;
@@ -536,6 +548,7 @@ export type Database = {
           status: string | null;
           title: string;
         };
+        ComputedFields: never;
         Insert: {
           app_info?: string | null;
           created_at?: string;
@@ -582,6 +595,7 @@ export type Database = {
           title: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -626,6 +640,7 @@ export type Database = {
           updated_at: string | null;
           venue_name: string | null;
         };
+        ComputedFields: never;
         Insert: {
           additional_informations?: string | null;
           affiche?: string | null;
@@ -687,16 +702,17 @@ export type Database = {
           changed_at: string;
           changed_by: string | null;
           id: number;
-          old_row: Json;
+          old_row: NonNullable<Json>;
           operation: string;
           row_id: string;
           table_name: string;
         };
+        ComputedFields: never;
         Insert: {
           changed_at?: string;
           changed_by?: string | null;
           id?: never;
-          old_row: Json;
+          old_row: NonNullable<Json>;
           operation: string;
           row_id: string;
           table_name: string;
@@ -705,7 +721,7 @@ export type Database = {
           changed_at?: string;
           changed_by?: string | null;
           id?: never;
-          old_row?: Json;
+          old_row?: NonNullable<Json>;
           operation?: string;
           row_id?: string;
           table_name?: string;
@@ -730,6 +746,7 @@ export type Database = {
           scheduled_end_at: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           current_recipient_id?: string | null;
@@ -787,6 +804,7 @@ export type Database = {
           client_key: string;
           id: number;
         };
+        ComputedFields: never;
         Insert: {
           attempted_at?: string;
           client_key: string;
@@ -807,6 +825,7 @@ export type Database = {
           platform: string | null;
           recipient_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           fcm_token: string;
@@ -848,6 +867,7 @@ export type Database = {
           scheduled_at: string | null;
           sort_order: number;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           code?: string;
@@ -900,6 +920,7 @@ export type Database = {
           sort_order: number;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -925,6 +946,7 @@ export type Database = {
           next_val: number;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           next_val?: number;
           year: number;
@@ -948,6 +970,7 @@ export type Database = {
           stripe_checkout_session_id: string;
           stripe_payment_intent_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           amount_cents: number;
           created_at?: string | null;
@@ -996,6 +1019,7 @@ export type Database = {
           postal_code: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           address_line1: string;
           address_line2?: string | null;
@@ -1034,6 +1058,7 @@ export type Database = {
           slug: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           display_order?: number;
@@ -1072,6 +1097,7 @@ export type Database = {
           size: number | null;
           synced_at: string;
         };
+        ComputedFields: never;
         Insert: {
           depth: number;
           drive_id: string;
@@ -1118,8 +1144,8 @@ export type Database = {
       };
       drive_sync_runs: {
         Row: {
-          counts: Json;
-          diff: Json;
+          counts: NonNullable<Json>;
+          diff: NonNullable<Json>;
           error: string | null;
           finished_at: string | null;
           id: string;
@@ -1129,9 +1155,10 @@ export type Database = {
           trigger: string;
           triggered_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
-          counts?: Json;
-          diff?: Json;
+          counts?: NonNullable<Json>;
+          diff?: NonNullable<Json>;
           error?: string | null;
           finished_at?: string | null;
           id?: string;
@@ -1142,8 +1169,8 @@ export type Database = {
           triggered_by?: string | null;
         };
         Update: {
-          counts?: Json;
-          diff?: Json;
+          counts?: NonNullable<Json>;
+          diff?: NonNullable<Json>;
           error?: string | null;
           finished_at?: string | null;
           id?: string;
@@ -1161,6 +1188,7 @@ export type Database = {
           event_id: string;
           group_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           event_id: string;
@@ -1202,6 +1230,7 @@ export type Database = {
           storage_key: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -1255,6 +1284,7 @@ export type Database = {
           title: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           date_from: string;
@@ -1303,6 +1333,7 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           answer: string;
           created_at?: string;
@@ -1341,6 +1372,7 @@ export type Database = {
           is_enabled: boolean;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           description?: string | null;
@@ -1376,6 +1408,7 @@ export type Database = {
           updated_at: string | null;
           uploaded_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           folder_id?: string | null;
@@ -1439,6 +1472,7 @@ export type Database = {
           program_id: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           group_id: string;
@@ -1501,6 +1535,7 @@ export type Database = {
           updated_by: string | null;
           voting_rights: string | null;
         };
+        ComputedFields: never;
         Insert: {
           afterwards?: string | null;
           agenda?: string | null;
@@ -1563,6 +1598,7 @@ export type Database = {
           slug: string;
           type: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           description?: string | null;
@@ -1600,6 +1636,7 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -1642,6 +1679,7 @@ export type Database = {
           missing_count: number;
           status: string | null;
         };
+        ComputedFields: never;
         Insert: {
           checked_at?: string | null;
           created_at?: string;
@@ -1674,6 +1712,7 @@ export type Database = {
           group_email: string;
           note: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -1707,6 +1746,7 @@ export type Database = {
           role: string;
           title: string | null;
         };
+        ComputedFields: never;
         Insert: {
           added_at?: string;
           added_by?: string | null;
@@ -1756,6 +1796,7 @@ export type Database = {
           updated_at: string;
           visibility: string;
         };
+        ComputedFields: never;
         Insert: {
           archived_at?: string | null;
           color?: string;
@@ -1799,6 +1840,7 @@ export type Database = {
           type: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           bug_report_id?: string | null;
           created_at?: string;
@@ -1848,6 +1890,7 @@ export type Database = {
           title: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           body: string;
           first_fired_at?: string | null;
@@ -1879,6 +1922,7 @@ export type Database = {
           product_id: string;
           quantity: number;
         };
+        ComputedFields: never;
         Insert: {
           id?: string;
           order_id: string;
@@ -1919,6 +1963,7 @@ export type Database = {
           paid_on: string;
           recorded_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           amount_cents: number;
           created_at?: string;
@@ -1963,6 +2008,7 @@ export type Database = {
           updated_at: string;
           variant: string | null;
         };
+        ComputedFields: never;
         Insert: {
           category: string;
           created_at?: string;
@@ -2006,6 +2052,7 @@ export type Database = {
           member_id: string;
           sale_id: string;
         };
+        ComputedFields: never;
         Insert: {
           added_by?: string | null;
           created_at?: string;
@@ -2046,6 +2093,7 @@ export type Database = {
           title: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           archived_at?: string | null;
           created_at?: string;
@@ -2091,6 +2139,7 @@ export type Database = {
           sold_by: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           buyer_address?: string | null;
           buyer_member_id?: string | null;
@@ -2180,6 +2229,7 @@ export type Database = {
           updated_at: string | null;
           voice: string | null;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           created_at?: string | null;
@@ -2217,6 +2267,7 @@ export type Database = {
           name: string;
           start_date: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           end_date: string;
@@ -2261,6 +2312,7 @@ export type Database = {
           text2: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           author_name?: string | null;
           banniere?: string | null;
@@ -2319,6 +2371,7 @@ export type Database = {
           kind: string;
           sent_at: string;
         };
+        ComputedFields: never;
         Insert: {
           concert_id: string;
           kind: string;
@@ -2347,6 +2400,7 @@ export type Database = {
           token: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           last_seen_at?: string;
@@ -2360,6 +2414,28 @@ export type Database = {
           platform?: string;
           token?: string;
           user_id?: string;
+        };
+        Relationships: [];
+      };
+      rate_limit_events: {
+        Row: {
+          created_at: string;
+          id: number;
+          key_hash: string;
+          scope: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: never;
+          key_hash: string;
+          scope: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          key_hash?: string;
+          scope?: string;
         };
         Relationships: [];
       };
@@ -2377,6 +2453,7 @@ export type Database = {
           status: string;
           updated: number | null;
         };
+        ComputedFields: never;
         Insert: {
           created?: number | null;
           deleted?: number | null;
@@ -2421,6 +2498,7 @@ export type Database = {
           start_time: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           created_at?: string | null;
@@ -2470,6 +2548,7 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           body?: string | null;
           created_at?: string;
@@ -2524,6 +2603,7 @@ export type Database = {
           updated_by: string | null;
           visibility: string;
         };
+        ComputedFields: never;
         Insert: {
           archived_at?: string | null;
           collection_id: string;
@@ -2579,15 +2659,16 @@ export type Database = {
           key: string;
           updated_at: string;
           updated_by: string | null;
-          value: Json;
+          value: NonNullable<Json>;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
           key: string;
           updated_at?: string;
           updated_by?: string | null;
-          value: Json;
+          value: NonNullable<Json>;
         };
         Update: {
           created_at?: string;
@@ -2595,7 +2676,7 @@ export type Database = {
           key?: string;
           updated_at?: string;
           updated_by?: string | null;
-          value?: Json;
+          value?: NonNullable<Json>;
         };
         Relationships: [];
       };
@@ -2613,6 +2694,7 @@ export type Database = {
           tour_poster: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           context: string;
           created_at?: string | null;
@@ -2656,6 +2738,7 @@ export type Database = {
           venue: string;
           youtube_url: string;
         };
+        ComputedFields: never;
         Insert: {
           composer: string;
           created_at?: string | null;
@@ -2696,7 +2779,7 @@ export type Database = {
         Returns: Json;
       };
       auth_user_summaries: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           avatar_url: string;
           confirmed_at: string;
@@ -2737,7 +2820,10 @@ export type Database = {
         };
         Returns: Json;
       };
-      edge_function_auth_headers: { Args: never; Returns: Json };
+      edge_function_auth_headers: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       forget_delivery_device: {
         Args: { p_fcm_token: string; p_tracking_token: string };
         Returns: undefined;
@@ -2766,16 +2852,16 @@ export type Database = {
         Args: { token: string };
         Returns: Json;
       };
-      is_admin: { Args: never; Returns: boolean };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_in_group: { Args: { p_group_id: string }; Returns: boolean };
-      is_admin_or_superadmin: { Args: never; Returns: boolean };
-      is_superadmin: { Args: never; Returns: boolean };
+      is_member: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_superadmin: { Args: Record<PropertyKey, never>; Returns: boolean };
       mark_bug_report_read: {
         Args: { p_report_id: string };
         Returns: undefined;
       };
       member_directory: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           display_name: string;
           email: string;
@@ -2785,7 +2871,7 @@ export type Database = {
         }[];
       };
       member_directory_with_avatars: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           auth_avatar_url: string;
           display_name: string;
@@ -2795,18 +2881,39 @@ export type Database = {
           voice: string;
         }[];
       };
-      member_orders: { Args: never; Returns: Json };
-      new_delivery_code: { Args: never; Returns: string };
+      member_orders: { Args: Record<PropertyKey, never>; Returns: Json };
+      new_delivery_code: { Args: Record<PropertyKey, never>; Returns: string };
       normalize_order_phone: { Args: { p_phone: string }; Returns: string };
       ops_alert_facts: { Args: { p_window_minutes?: number }; Returns: Json };
       order_documents_to_purge: {
         Args: { p_limit?: number };
         Returns: string[];
       };
-      purge_cron_run_history: { Args: never; Returns: number };
-      purge_expired_delivery_personal_data: { Args: never; Returns: number };
-      purge_expired_order_personal_data: { Args: never; Returns: number };
-      purge_expired_records: { Args: never; Returns: Json };
+      purge_cron_run_history: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      purge_expired_delivery_personal_data: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      purge_expired_order_personal_data: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      purge_expired_records: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      rate_limit_allow: {
+        Args: {
+          p_key_hash: string;
+          p_max: number;
+          p_scope: string;
+          p_window_seconds: number;
+        };
+        Returns: boolean;
+      };
       redeem_delivery_code: {
         Args: {
           p_client: string;
@@ -2857,7 +2964,7 @@ export type Database = {
         Returns: undefined;
       };
       seller_sale: { Args: { p_sale_id: string }; Returns: Json };
-      seller_sales: { Args: never; Returns: Json };
+      seller_sales: { Args: Record<PropertyKey, never>; Returns: Json };
       seller_save_order: {
         Args: {
           p_items: Json;
