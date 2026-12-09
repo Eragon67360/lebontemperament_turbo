@@ -433,6 +433,21 @@ jobs:
       # Installs the pods and compiles the iOS project with the same Xcode as
       # the TestFlight workflow, without signing (nothing leaves the runner).
       - run: flutter build ios --release --no-codesign
+      # App Store Connect warns (ITMS-90683) when the binary can ask for
+      # « Always » location without an « Always » purpose string. The app only
+      # asks « when in use »; the Podfile compiles geolocator's request out.
+      - name: No « Always » location request in the app
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          # Control: geolocator's « when in use » request must be visible, or
+          # this search can't see selector names and would pass for nothing.
+          grep -rlq requestWhenInUseAuthorization "$app"
+          found=$(grep -rl requestAlwaysAuthorization "$app" || true)
+          if [ -n "$found" ]; then
+            echo "::error::requestAlwaysAuthorization is still referenced by:"
+            echo "$found"
+            exit 1
+          fi
       - name: Record the pass
         if: needs.changes.outputs.mobile_key != ''
         uses: ./.github/actions/record-pass
