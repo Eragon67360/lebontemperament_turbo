@@ -21,6 +21,9 @@ const UserMenu = dynamic(() => import("./navigation/UserMenu"), {
   ssr: false,
 });
 
+// The header's height (h-16), in pixels.
+const HEADER_HEIGHT = 64;
+
 const Navigation = () => {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -38,7 +41,16 @@ const Navigation = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setHasScrolled(window.scrollY >= window.innerHeight);
+      // A hero in the page's flow (the home) ends where its photo ends: the
+      // header turns solid once the photo has left it. The full-screen heroes
+      // (concert stories) stay fixed behind the page, which covers them after
+      // one screen.
+      const photoHero = document.querySelector("[data-photo-hero]");
+      setHasScrolled(
+        photoHero
+          ? photoHero.getBoundingClientRect().bottom <= HEADER_HEIGHT
+          : window.scrollY >= window.innerHeight,
+      );
     };
 
     // A page opened at a restored scroll position starts solid.
