@@ -52,31 +52,96 @@ const link = (root: El, href: string, text?: string) => {
 {
   // The AG button shows until the AG's day: any day ahead will do.
   const heldAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
-  const home = render(
-    <AuthProvider>
-      <HomeContent assemblyHeldAt={heldAt} announcements={[]} stories={[]} />
-    </AuthProvider>,
-  );
+  const settings: PublicSiteSettings = {
+    contact: {
+      email: "contact@example.org",
+      street: "1 rue de l'Exemple",
+      postalCode: "00000",
+      city: "Ville",
+    },
+    social_links: { links: [] },
+  };
+  const fakeStory: ConcertProject = {
+    id: "s",
+    name: "Histoire fictive",
+    subName: "Sous-titre",
+    slug: "histoire-fictive",
+    date: "2031-06-01",
+    image: "",
+    explanation: "Un concert inventé pour les tests.",
+    banniere: undefined,
+    image2: undefined,
+    image3: undefined,
+    text1: undefined,
+    text2: undefined,
+    author: undefined,
+    press_articles: undefined,
+  };
+  const renderHome = (
+    nextDate: Parameters<typeof HomeContent>[0]["nextDate"],
+  ) =>
+    render(
+      <SiteSettingsProvider settings={settings}>
+        <AuthProvider>
+          <HomeContent
+            assemblyHeldAt={heldAt}
+            announcements={[]}
+            stories={[fakeStory]}
+            nextDate={nextDate}
+            recordings={[
+              {
+                slug: "album",
+                title: "Album fictif",
+                image: "Site/cds/fictif",
+                year: "2031",
+              },
+            ]}
+          />
+        </AuthProvider>
+      </SiteSettingsProvider>,
+    );
+  const home = renderHome({ kind: "preparing", lastConcert: null });
 
   // Every control a screen reader reaches is named, and its name holds the
-  // words on screen, so « Cliquer sur Nous contacter » finds it.
+  // words on screen, so « Cliquer sur Nous rejoindre » finds it.
   assert.deepEqual(nameProblems(home), []);
 
-  const nameOf = (href: string, text: string) =>
-    accessibleName(link(home, href, text), home);
-  assert.equal(nameOf("#contact", "Nous contacter"), "Nous contacter");
+  const nameOf = (href: string, text: string, root = home) =>
+    accessibleName(link(root, href, text), root);
+  // The first screen says the two things a visitor looks for.
+  assert.equal(nameOf("/concerts", "Voir l’agenda"), "Voir l’agenda");
+  assert.equal(nameOf("/rejoindre", "Nous rejoindre"), "Nous rejoindre");
+  // Nothing announced: the band offers the dates by e-mail, on this page.
+  assert.equal(
+    nameOf("#dates-par-e-mail", "Recevoir les dates par e-mail"),
+    "Recevoir les dates par e-mail",
+  );
+  assert.ok(
+    allElements(home).some((el) => el.attrs.id === "dates-par-e-mail"),
+    "the band's link has its target on the page",
+  );
   assert.equal(
     nameOf("/concerts#histoires", "Toutes les histoires"),
     "Toutes les histoires",
   );
+  // A story is one link, named by its title; its photo adds nothing to it.
   assert.equal(
-    nameOf("/concerts/autres", "Acheter nos CDs"),
-    "Acheter nos CDs",
+    nameOf("/concerts/histoire-fictive", "Histoire fictive Sous-titre"),
+    "Histoire fictive Sous-titre",
   );
-  assert.ok(
-    nameOf("/concerts", "Voir tous les concerts").startsWith(
-      "Voir tous les concerts",
-    ),
+  assert.equal(
+    nameOf("/rejoindre", "Comment nous rejoindre"),
+    "Comment nous rejoindre",
+  );
+  assert.equal(nameOf("/faq", "Questions fréquentes"), "Questions fréquentes");
+  assert.equal(
+    nameOf("/concerts/autres", "Commander un album"),
+    "Commander un album",
+  );
+  assert.equal(nameOf("/contact", "Nous écrire"), "Nous écrire");
+  assert.equal(
+    nameOf("mailto:contact@example.org", "contact@example.org"),
+    "contact@example.org",
   );
   const assembly = allElements(home).find(
     (el) => el.attrs.href === "/ag" && el.tag === "a",
@@ -86,6 +151,29 @@ const link = (root: El, href: string, text?: string) => {
     accessibleName(assembly, home).startsWith("Assemblée Générale –"),
     "the AG button is named by its text, date included",
   );
+  // One h1, the ensemble's name.
+  const h1 = allElements(home).filter((el) => el.tag === "h1");
+  assert.equal(h1.length, 1);
+  assert.equal(visibleText(h1[0]!), "Le Bon Tempérament");
+
+  // A concert is announced: the band names its day and sends to the agenda.
+  const announced = renderHome({
+    kind: "concert",
+    day: "Dimanche 1er juin 2031",
+    name: "Concert d'essai",
+    details: "17h00 · Église d'essai, Saverne",
+  });
+  assert.deepEqual(nameProblems(announced), []);
+  assert.equal(
+    nameOf("/concerts", "Infos pratiques", announced),
+    "Infos pratiques",
+  );
+  const band = allElements(announced).find(
+    (el) => el.attrs["aria-label"] === "Prochain concert",
+  );
+  assert.ok(band, "the band is a named region");
+  assert.ok(visibleText(band).includes("Dimanche 1er juin 2031"));
+  assert.ok(visibleText(band).includes("Concert d'essai"));
 }
 
 // --- Announcements: the title is the name, the text describes it -------------
