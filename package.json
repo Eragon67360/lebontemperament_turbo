@@ -20,16 +20,16 @@
     "depcheck": "npx --yes depcheck@1.4.7 && npm run depcheck --workspaces --if-present"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.120.0",
-    "@types/node": "^24.19.4",
-    "eslint": "^10.16.0",
+    "@supabase/supabase-js": "^2.120.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "prettier-plugin-organize-imports": "^4.3.0",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "tsx": "^4.23.15",
-    "turbo": "^2.11.14",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17",
     "typescript": "6.0.3"
   },
   "engines": {
